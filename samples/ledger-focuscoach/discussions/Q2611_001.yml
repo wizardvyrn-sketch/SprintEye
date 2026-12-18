@@ -1,0 +1,41 @@
+id: "Q2611_001"
+title: "中断理由をどこに見せるか"
+question: "再開カードに中断理由を出すとき、カード本体に常に出すか、操作したときだけ出すか。"
+asked: { by: "利用者代表（架空）", at: "2026-11-05" }
+answer: "A と B のメリット・デメリットを回答済み。B で進める。"
+answered: { by: "プロダクト責任者（架空）", at: "2026-11-06" }
+status: "決定"
+source:
+  kind: "Excel"
+  file: "FC_QA_sample.xlsx"
+  sheet: "Q&A"
+  row: 4
+  no: "1"
+  hash: "v1:c8d3f10a92be"
+alternatives:
+  - id: "Q2611_001-A"
+    summary: "カード本体に常に表示する"
+    pros: "見落とさない"
+    cons: "カードが縦に長くなり、compact 表示に収まらない"
+    proposed_by: "開発"
+    proposed_at: "2026-11-05"
+    outcome: "不採用"
+    rejected_reason: "compact 表示（0.11A）に収まらない"
+  - id: "Q2611_001-B"
+    summary: "1 行の要約を常に出し、全文は展開したときだけ出す"
+    pros: "compact 表示に収まる。必要なときに全文を読める"
+    cons: "展開の操作が 1 つ増える"
+    proposed_by: "開発"
+    proposed_at: "2026-11-05"
+    outcome: "採用"
+decision:
+  alternative: "Q2611_001-B"
+  by: "プロダクト責任者（架空）"
+  at: "2026-11-06"
+refs:
+  - { to: "F2611_001", certainty: "確認済み", basis: "Excelの関連ID列" }
+created: { by: "sample-user", at: "2026-11-05T14:00:00+09:00" }
+history:
+  - { at: "2026-11-05T14:00:00+09:00", by: "sample-user", field: "status", from: null, to: "未回答", cause: "取り込み" }
+  - { at: "2026-11-05T14:30:00+09:00", by: "sample-user", field: "status", from: "未回答", to: "案提示・決定待ち", cause: "取り込み" }
+  - { at: "2026-11-06T10:00:00+09:00", by: "sample-user", field: "status", from: "案提示・決定待ち", to: "決定", cause: "取り込み", reason: "採用: Q2611_001-B" }

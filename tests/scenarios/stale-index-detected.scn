@@ -1,0 +1,12 @@
+# 書き込みのあとの索引の更新を飛ばすと（間で落ちた状態）、索引は古いまま。次のスキャンが検知して、ledger.stale を 1 件残して追いつく
+fixture samples/ledger-focuscoach
+!scan
+inject stale_sqlite
+cr new "索引を更新しない書き込み"
+expect yaml.C2611_002.status == 起票
+expect sqlite.entities.count == 12
+!scan
+expect out ~= 更新（変更 1・追加 1・削除 0）
+expect sqlite.entities.count == 13
+expect log.count ev=ledger.stale == 1
+expect log.count ev=ledger.stale action=refresh == 1

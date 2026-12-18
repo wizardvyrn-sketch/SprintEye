@@ -1,0 +1,12 @@
+id: "T2611_002"
+feature: "F2611_001"
+aspect: "外部入出力"
+statement: "再開カードの表示内容が画面の言語切り替え（日本語・英語）に従う"
+status: "有効"
+verifications:
+  - by: "sample-user"
+    at: "2026-11-05T16:00:00+09:00"
+    method: "実機"
+    result: "合格"
+    note: "JA/EN ボタンで切り替えて確認"
+created: { by: "sample-user", at: "2026-11-05T15:31:00+09:00" }

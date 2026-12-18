@@ -1,0 +1,16 @@
+id: "Q2611_002"
+title: "中断理由の入力を必須にするか"
+question: "『一時停止』のとき、理由の入力を必須にするか。"
+asked: { by: "開発", at: "2026-11-06" }
+status: "未回答"
+parent: "Q2611_001"
+source:
+  kind: "Excel"
+  file: "FC_QA_sample.xlsx"
+  sheet: "Q&A"
+  row: 7
+  no: "1-1"
+  hash: "v1:0b7e44c1d8a6"
+created: { by: "sample-user", at: "2026-11-06T10:05:00+09:00" }
+history:
+  - { at: "2026-11-06T10:05:00+09:00", by: "sample-user", field: "status", from: null, to: "未回答", cause: "取り込み" }

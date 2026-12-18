@@ -1,0 +1,58 @@
+# 機能候補 → 確定 → 起点に使う: 逆解析の結果から機能候補（下書き）を出し、人が名前を付けて確定し、その機能を洗い出しの起点にする。ログに中身は出ない
+fixture samples/ledger-focuscoach
+source app samples/csharp-mini/v1
+as sample-user
+!features propose code=E_NOT_FOUND
+expect err ~= 解析結果がありません
+scan --reverse
+features propose
+expect out ~= 候補 5 件（関数 15 件）／確定済み 0 件／未確定 5 件
+expect out ~= 入口: Program.Main（main）
+!features accept --cand 1,2 code=E_BAD_REQUEST
+expect err ~= 名前
+features accept --cand 1,2 --name "メモの管理"
+expect out ~= F2611_003
+expect yaml.F2611_003.name == メモの管理
+expect yaml.F2611_003.origin.kind == 逆解析
+expect yaml.F2611_003.status == 有効
+expect yaml.seq.counters.F.2611 == 3
+!features accept --cand 1 --name "別名" code=E_BAD_REQUEST
+expect err ~= すでに F2611_003 として確定済み
+features propose
+expect out ~= 確定済み 2 件／未確定 3 件
+features rename F2611_003 "メモ一覧と検索"
+expect yaml.F2611_003.name == メモ一覧と検索
+expect yaml.F2611_003.history.1.field == name
+features list
+expect out ~= F2611_003 [有効] メモ一覧と検索
+features scope F2611_003 --include src/MiniApp.Core/ --dry-run
+expect out ~= 書きません
+expect out ~= src/MiniApp.Core/: 関数
+features scope F2611_003 --include src/MiniApp.Core/ --include src/Nothing/
+expect out ~= 範囲を直しました
+expect out ~= src/Nothing/
+expect out ~= どの関数にも当たりません
+expect yaml.F2611_003.history.2.field == scope
+!features scope F2611_003 --include src/MiniApp.Core/ code=E_BAD_REQUEST
+expect err ~= 変更がありません
+!features scope F2611_003 --include /etc/passwd code=E_BAD_REQUEST
+!features scope F2611_404 --include src/ code=E_BAD_REQUEST
+features scope F2611_003 --remove src/Nothing/
+expect out ~= 含める 3
+cr new "メモの検索を直す" from=F2611_003
+expect out ~= C2611_002
+impact --cr C2611_002 --no-cochange
+expect out ~= 実行 1
+expect yaml.C2611_002.status == 洗い出し中
+expect yaml.C2611_002.starts.0.feature == F2611_003
+expect yaml.C2611_002.analysis_runs.0.starts.0.feature == F2611_003
+!impact feature=F2611_404 --no-cochange code=E_NOT_FOUND
+expect err ~= 機能が台帳にありません
+expect file.unchanged @app/src/MiniApp.Core/MemoService.cs == true
+expect log.count ev=ledger.op type=feature_new outcome=ok == 1
+expect log.count ev=ledger.op type=feature_rename outcome=ok == 1
+expect log.count ev=ledger.op type=feature_scope outcome=ok == 2
+expect log.lacks メモの管理
+expect log.lacks メモ一覧と検索
+expect log.lacks MemoService
+expect check.violations == 0

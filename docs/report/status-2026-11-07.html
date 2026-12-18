@@ -1,0 +1,400 @@
+<title>TraceLoop 現状レポート</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* 構成: 技術レポート。上から 要約 → 到達度（ユースケース別・機能別）→ 測定値 → 仮仕様 → MVP の姿 → 未確認 → 次の一手。
+   色: 緑みのある紙色の地に、深い青緑を 1 つだけ強調に使う。状態の色（良・注意・悪）は強調色とは別。 */
+:root {
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --fg: #18211f;
+  --muted: #55625f;
+  --line: #d6ddda;
+  --accent: #1d6b64;
+  --accent-soft: #d9eeeb;
+  --ok: #2b6b3d;
+  --ok-soft: #dbeedd;
+  --warn: #8f5b00;
+  --warn-soft: #f5e6c4;
+  --bad: #a03428;
+  --bad-soft: #f5dcd8;
+  --pip-off: #cfd7d4;
+  --font-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121918; --surface: #1a2321; --fg: #e4ebe9; --muted: #9fb0ac; --line: #2f3d3a;
+    --accent: #6fcdc3; --accent-soft: #1d3a37;
+    --ok: #7fd091; --ok-soft: #1f3a27; --warn: #e5b45a; --warn-soft: #3d3118; --bad: #ee9285; --bad-soft: #43221d;
+    --pip-off: #3a4946; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121918; --surface: #1a2321; --fg: #e4ebe9; --muted: #9fb0ac; --line: #2f3d3a;
+  --accent: #6fcdc3; --accent-soft: #1d3a37;
+  --ok: #7fd091; --ok-soft: #1f3a27; --warn: #e5b45a; --warn-soft: #3d3118; --bad: #ee9285; --bad-soft: #43221d;
+  --pip-off: #3a4946; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.75; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; padding-top: 8px; border-top: 2px solid var(--fg); }
+h3 { font-size: 16px; font-weight: 700; }
+p { margin: 0; }
+a { color: var(--accent); }
+code, .id { font-family: var(--font-mono); font-size: 0.88em; }
+.meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 18px; font-size: 13px; }
+nav.toc a { text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 1px; }
+section { display: flex; flex-direction: column; gap: 14px; margin-top: 44px; }
+.lead { font-size: 16px; max-width: 70ch; }
+.lead b { font-weight: 700; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; min-width: 0; }
+.fact .k { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+.fact .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.fact .n { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; min-width: 640px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0.04em; background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.grp td { background: var(--bg); font-weight: 700; font-size: 12.5px; color: var(--fg); }
+.id { color: var(--accent); white-space: nowrap; }
+.pips { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 8px; }
+.pips i { width: 9px; height: 9px; border-radius: 2px; background: var(--pip-off); display: block; }
+.pips i.on { background: var(--accent); }
+.lv { white-space: nowrap; font-size: 12.5px; }
+.tag { display: inline-block; font-size: 12px; line-height: 1.5; padding: 0 7px; border-radius: 3px; white-space: nowrap; }
+.tag.ok { background: var(--ok-soft); color: var(--ok); }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.tag.bad { background: var(--bad-soft); color: var(--bad); }
+.tag.info { background: var(--accent-soft); color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); }
+.cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+.col { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.col ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+.col li { font-size: 14px; }
+.uc { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.uc header { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; }
+.uc dl { margin: 0; display: grid; grid-template-columns: 7.5em 1fr; gap: 6px 14px; font-size: 14px; }
+.uc dt { color: var(--muted); font-size: 12.5px; padding-top: 2px; }
+.uc dd { margin: 0; min-width: 0; }
+.note { font-size: 13px; color: var(--muted); max-width: 80ch; }
+/* 測定値の棒 */
+.bars { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+.bar { display: grid; grid-template-columns: minmax(120px, 15em) 1fr 8em; gap: 12px; align-items: center; font-size: 13.5px; }
+.track { position: relative; height: 18px; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; }
+.fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--accent); border-radius: 2px; }
+.fill.mid { background: var(--warn); }
+.fill.low { background: var(--pip-off); }
+.range { position: absolute; top: 3px; bottom: 3px; background: var(--accent); opacity: 0.85; border-radius: 2px; }
+.line60 { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px dashed var(--bad); }
+.axis { display: grid; grid-template-columns: minmax(120px, 15em) 1fr 8em; gap: 12px; font-size: 11.5px; color: var(--muted); }
+.axis .ticks { position: relative; height: 14px; }
+.axis .ticks span { position: absolute; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.val { font-variant-numeric: tabular-nums; text-align: right; font-weight: 500; }
+@media (max-width: 560px) {
+  .bar, .axis { grid-template-columns: 1fr; gap: 3px; }
+  .axis > :first-child, .axis > :last-child { display: none; }
+  .val { text-align: left; }
+  .uc dl { grid-template-columns: 1fr; gap: 2px 0; }
+  .uc dt { padding-top: 8px; }
+}
+ol.steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+ol.steps li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 4px 12px; align-items: baseline; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; font-size: 14px; }
+ol.steps .no { font-family: var(--font-mono); color: var(--accent); font-weight: 500; }
+ol.steps .sub { grid-column: 2 / 4; color: var(--muted); font-size: 13px; }
+footer { margin-top: 48px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>TraceLoop 現状レポート</h1>
+    <div class="meta">
+      <span>2026-11-07 時点</span>
+      <span>版 <b class="id">0.40A</b>（仕様と試作。製品のコードはまだない）</span>
+      <span>開発期間 4 日（2026-11-04〜）・48 コミット</span>
+    </div>
+    <nav class="toc" aria-label="目次">
+      <a href="#summary">1 要約</a><a href="#usecases">2 ユースケース別の到達度</a><a href="#functions">3 機能別の到達度</a><a href="#measures">4 測定値</a><a href="#tentative">5 仮仕様</a><a href="#mvp">6 第一弾 MVP の姿</a><a href="#unknown">7 未確認と限界</a><a href="#next">8 次の一手</a>
+    </nav>
+  </header>
+
+  <section id="summary">
+    <h2>1 要約</h2>
+    <p class="lead"><b>いま製品として動く機能はない。</b>あるのは、仕様 8 章とスキーマ 2 本、試作 11 本、操作画面のモック、手元と GitHub の CI です。段階 0（準備）は終わり、段階 1（MVP）の実装にまだ入っていません。</p>
+    <p class="lead">試作で確かめたことは多く、<b>洗い出し（機能拡張で影響する関数を探す）は、起点を人が選べば実際の変更の 63% を拾えます。</b>依頼文から自動で起点を取ると 44% に落ちます。この差の埋め方（人が選ぶ・機械が提案・AI が提案）を仮仕様として決めたところです。</p>
+    <div class="grid">
+      <div class="fact"><div class="k">製品のコード</div><div class="v">なし</div><div class="n">試作（使い捨て）が 11 フォルダ。台帳・解析・画面の素材は試作で確認済み</div></div>
+      <div class="fact"><div class="k">段階</div><div class="v">0 完了 / 1 未着手</div><div class="n">MVP の実装順は 0〜6。順 0（窓の試作）まで済</div></div>
+      <div class="fact"><div class="k">洗い出し（人が起点を選ぶ）</div><div class="v">関数 64%・ファイル 86%</div><div class="n">FocusCoach の過去の変更 4 件。MVP の合格ライン（60%・85%）を超える</div></div>
+      <div class="fact"><div class="k">洗い出し（依頼文から自動）</div><div class="v">関数 44%</div><div class="n">合格ライン未達。AI 補助の参考値は 49〜54%</div></div>
+      <div class="fact"><div class="k">仮仕様</div><div class="v">35 件</div><div class="n">実測の裏づけあり 17・試作やモックで確認 8・机上の取り決め 10（5 章）</div></div>
+      <div class="fact"><div class="k">CI</div><div class="v">両ジョブ成功</div><div class="n">Linux と Windows。窓の自己検査は GitHub の runner で実際に合格</div></div>
+    </div>
+  </section>
+
+  <section id="usecases">
+    <h2>2 ユースケース別の到達度</h2>
+    <p class="note">想定する 4 つの利用シーン（仕様 01 章 §1.3）ごとに、「何ができるか」を 4 段階で示します。<b>どのシーンも、利用者が操作できる段階（製品として動く）には達していません。</b>「試作で確認」は、使い捨てのコードで動かして確かめた段階です。</p>
+    <div class="legend" aria-label="段階の見方">
+      <span><span class="pips"><i class="on"></i><i></i><i></i><i></i></span>設計のみ</span>
+      <span><span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i></span>試作で確認</span>
+      <span><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>実データで測定</span>
+      <span><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>製品として動く</span>
+    </div>
+
+    <article class="uc">
+      <header><h3>A 新規開発 <span class="note">要件・仕様の ID をコード・テスト・コミットにつなぐ</span></h3><span class="lv"><span class="pips"><i class="on"></i><i></i><i></i><i></i></span>設計のみ</span></header>
+      <dl>
+        <dt>できること</dt><dd>まだない。ID の拾い出し（<span class="id">FN-02</span>）と対応表・抜けの検査（<span class="id">FN-03</span>）は未着手</dd>
+        <dt>決めてあること</dt><dd>ID の形（機能 <code>F2611_001</code>・検査 <code>T</code>・変更要求 <code>C</code>・協議 <code>Q</code>）、台帳の項目とスキーマ、状態の遷移</dd>
+        <dt>次に要る</dt><dd>コミットメッセージ・テスト属性からの ID 収集（MVP 順 6 の出力と一緒）</dd>
+      </dl>
+    </article>
+
+    <article class="uc">
+      <header><h3>B 既存システムの逆解析 <span class="note">ソースから機能候補・関係・検査事項を組み立てる</span></h3><span class="lv"><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>実データで測定（部品のみ）</span></header>
+      <dl>
+        <dt>できること（試作）</dt><dd>C# のソースから、関数・呼び出し・データの読み書き・入口を取り出し、決まった形（<code>analysis/1</code>）の JSON で返す。WPF・XAML・Windows サービス（Worker）も扱う。<b>FocusCoach は 595 関数・辺 1223・エラー 0、別の C# の題材 は 352 関数・辺 673・エラー 0</b>（本物のビルドと同じ結果）</dd>
+        <dt>機能候補のまとめ方</dt><dd>型ごとに分け、25 関数以上の型だけ入口の近さで分ける（hybrid）。人の正解なしで測れる「変更の局所性」で比べて最良。FocusCoach で候補 約 64 個、最大の候補は全体の 7%、全関数の 20% 分の候補で変更の 85% を含む</dd>
+        <dt>未実装</dt><dd>機能の確定（命名・結合）、関係図と検査事項表の出力、分岐（<code>branches</code>）の出力、文書との照合、テストの関数の識別（<span class="id">U-02-4</span>）</dd>
+        <dt>注意</dt><dd>解析は C# だけ。題材は 2 つ（FocusCoach・別の C# の題材）。別の C# の題材 は履歴がなく網羅を測れていない</dd>
+      </dl>
+    </article>
+
+    <article class="uc">
+      <header><h3>C 機能拡張 <span class="note">変更要求から関連事項を洗い出し、振り分け、状態を追う</span></h3><span class="lv"><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>実データで測定（洗い出しのみ）</span></header>
+      <dl>
+        <dt>洗い出し</dt><dd>起点を人が選ぶと、実際に変わった関数の <b>64%</b>・ファイルの <b>86%</b> が、全体の 20%（かつ 60 件）以内の候補に入る。起点を依頼文から自動で取ると <b>44%</b>。起点の取り方は 3 段（人が選ぶ・機械の提案・AI の提案）にする仮仕様</dd>
+        <dt>状態管理</dt><dd>設計済み。「要確認」は状態ではなく、コードの変化や協議の結論の変化から<b>計算して出す印</b>。anchor（ソース上の印）の追跡は、FocusCoach の 41 件の 68%、別の自作ツール の 103 件の 41% を後継として提案できた（残りは人が確認）</dd>
+        <dt>影響範囲の表示</dt><dd>コミット範囲から関わる機能とやり直す検査を出す機能（<span class="id">FN-08</span>）は設計のみ。前後の版を比べる素材（試作）はある</dd>
+        <dt>未実装</dt><dd>変更要求の登録・振り分け・附番（<code>trace cr</code> / <code>trace impact</code>）、状態の更新、台帳への保存を通した操作すべて</dd>
+      </dl>
+    </article>
+
+    <article class="uc">
+      <header><h3>D 協議事項の管理 <span class="note">Q&amp;A 表・メモを取り込み、開発アイテムと紐づけ、未決を集計</span></h3><span class="lv"><span class="pips"><i class="on"></i><i></i><i></i><i></i></span>設計のみ（サンプルあり）</span></header>
+      <dl>
+        <dt>できること</dt><dd>まだない。取り込み（<span class="id">FN-09</span>）と未決の集計（<span class="id">FN-10</span>）は未実装</dd>
+        <dt>用意してあること</dt><dd>架空の Q&amp;A 表（<code>samples/qa</code>）と、取り込んだときの期待結果。協議・案・決定の台帳の形。画面のモック（決定すると衛星の色が変わる）</dd>
+        <dt>設計済み</dt><dd>案ごとのメリット／デメリット、決定待ち、決定で止まっていたアイテムが解除される流れ、協議の結論が変わったときの「要確認」</dd>
+      </dl>
+    </article>
+
+    <article class="uc">
+      <header><h3>共通の基盤 <span class="note">台帳・画面・ログ・CI</span></h3><span class="lv"><span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i></span>試作で確認</span></header>
+      <dl>
+        <dt>台帳の書き込み</dt><dd>YAML（正本）+ SQLite（作り直せる控え）。1 操作 = 1 トランザクション。<b>あらゆる停止点 15 か所で落として復旧でき、4 プロセス同時でも壊れない</b>（電源断・ネットワークドライブは未試験）</dd>
+        <dt>画面の基盤</dt><dd>WPF + WebView2 の中で React が動き、C# と JSON 契約 v1 で通信する。契約のテスト 42 件・画面側のテスト 23 件。<b>WebView2 は何も設定しないと外へ通信するため、4 層で遮断</b>して実測で 0 件を確認</dd>
+        <dt>CI</dt><dd>GitHub Actions（Linux・Windows）。Windows の runner に WebView2 とデスクトップがあり、窓の自己検査が実際に合格。洗い出しの回帰検査は手元（FocusCoach が要る）</dd>
+        <dt>未実装</dt><dd>ログの出力、シナリオの実行（<code>trace scenario run</code>）、<code>trace diag</code>、設定（<code>trace config</code>）。いずれも仕様は確定済み（08 章）</dd>
+      </dl>
+    </article>
+  </section>
+
+  <section id="functions">
+    <h2>3 機能別の到達度</h2>
+    <p class="note">仕様 04 章の MVP 機能（<span class="id">FN-01〜12</span>）を、試作の到達度で並べます。「AI 補助」「XDDP 出力」「SVN」「多言語」などの拡張（<span class="id">FN-20〜32</span>）は MVP の対象外で、すべて未着手です。</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>ID</th><th>機能</th><th>到達度</th><th>確かめた内容と、足りないこと</th></tr></thead>
+        <tbody>
+          <tr><td class="id">FN-01</td><td>台帳</td><td class="lv"><span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i></span>試作で確認</td><td>スキーマ・架空のサンプル台帳の検査、書き込みの規則（15 停止点・4 プロセス）。製品の Core は未実装</td></tr>
+          <tr><td class="id">FN-02</td><td>参照の収集</td><td class="lv"><span class="pips"><i class="on"></i><i></i><i></i><i></i></span>設計のみ</td><td>ID を文書・コメント・テスト・コミットから拾う処理は未着手</td></tr>
+          <tr><td class="id">FN-03</td><td>対応表・抜けの検査</td><td class="lv"><span class="pips"><i class="on"></i><i></i><i></i><i></i></span>設計のみ</td><td>台帳の参照整合の検査（試作）はあるが、機能 × 実装・テスト・確認の表は未着手</td></tr>
+          <tr><td class="id">FN-04</td><td>構造の抽出・機能候補</td><td class="lv"><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>実データで測定</td><td>2 題材で入力を再現（エラー 0）。機能候補の分け方を測定。確定の操作と画面は未着手</td></tr>
+          <tr><td class="id">FN-05</td><td>関係図・検査事項表</td><td class="lv"><span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i></span>試作で確認</td><td>描画方式を比較（SVG で泡 200 まで 60fps）。検査事項の粒度は決定（関数単位、分岐 13 以上は展開）。出力は未着手</td></tr>
+          <tr><td class="id">FN-06</td><td>関連事項の洗い出し</td><td class="lv"><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>実データで測定</td><td>手選びの起点で 64%・86%。回帰検査（約 50 秒）あり。<code>trace impact</code> と振り分けは未実装</td></tr>
+          <tr><td class="id">FN-07</td><td>状態管理</td><td class="lv"><span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i></span>試作で確認</td><td>anchor の追跡を 2 つの履歴で測定。「要確認」は計算で出す設計。状態の更新・コミットからの反映は未着手</td></tr>
+          <tr><td class="id">FN-08</td><td>影響範囲の表示</td><td class="lv"><span class="pips"><i class="on"></i><i></i><i></i><i></i></span>設計のみ</td><td>前後の版の比較は試作にあるが、機能・検査への対応づけは未着手</td></tr>
+          <tr><td class="id">FN-09</td><td>Q&amp;A 表の取り込み</td><td class="lv"><span class="pips"><i class="on"></i><i></i><i></i><i></i></span>設計のみ</td><td>ライブラリは選定済み（ExcelDataReader）。架空の表と期待結果のみ。取り込みは未着手</td></tr>
+          <tr><td class="id">FN-10</td><td>案の比較・未決の集計</td><td class="lv"><span class="pips"><i class="on"></i><i></i><i></i><i></i></span>設計のみ</td><td>画面のモックで表現。集計の処理は未着手</td></tr>
+          <tr><td class="id">FN-11</td><td>テスト結果の取り込み</td><td class="lv"><span class="pips"><i class="on"></i><i></i><i></i><i></i></span>設計のみ</td><td>TRX・JUnit XML の読み取りは未着手。テストの関数の識別（<span class="id">U-02-4</span>）が先</td></tr>
+          <tr><td class="id">FN-12</td><td>構成管理の切り替え</td><td class="lv"><span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i></span>試作で確認</td><td><code>git</code> を子プロセスで呼ぶ方式で、取り出し・履歴の読み取りは試作で動作。「構成管理なし（フォルダ比較）」は未着手</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="measures">
+    <h2>4 測定値（洗い出しの網羅）</h2>
+    <p class="note">「実際に変更された関数のうち、候補（全体の 20% かつ 60 件以内）に入った割合」です。<b>集合が違う棒を並べているので、差は目安として読んでください。</b>手選びは FocusCoach の過去の変更 4 件（正解 89）、他は FocusCoach の依頼文 8 件（正解 168）。同じ依頼のうち 3 件を比べると、手選び 58・73・61%、AI の代役 62・80・45〜55% で近い水準でした。</p>
+    <div class="bars" role="img" aria-label="関数の網羅。手選び 63%、AI の代役 49〜54%、現行の自動 44%、ランダムな起点 35〜36%。合格ラインは 60%">
+      <div class="axis"><span></span><div class="ticks"><span style="left:0%">0</span><span style="left:20%">20</span><span style="left:40%">40</span><span style="left:60%">60</span><span style="left:80%">80</span><span style="left:100%">100%</span></div><span></span></div>
+      <div class="bar"><span>人が起点を選ぶ</span><div class="track"><div class="fill" style="width:62.9%"></div><div class="line60" style="left:60%"></div></div><span class="val">63%</span></div>
+      <div class="bar"><span>AI が提案（代役）</span><div class="track"><div class="range" style="left:49.4%;width:4.2%"></div><div class="line60" style="left:60%"></div></div><span class="val">49〜54%</span></div>
+      <div class="bar"><span>依頼文から自動（現行）</span><div class="track"><div class="fill mid" style="width:44%"></div><div class="line60" style="left:60%"></div></div><span class="val">44%</span></div>
+      <div class="bar"><span>ランダムな起点（対照）</span><div class="track"><div class="fill low" style="width:35.5%"></div><div class="line60" style="left:60%"></div></div><span class="val">35〜36%</span></div>
+      <p class="note">破線 = MVP の合格ライン 60%（仮案）。ファイルの網羅は手選び 86%、依頼文から自動 86%、AI の代役 78〜80%（起点が少数で精密だと下がる）。</p>
+    </div>
+    <div class="cols">
+      <div class="col"><h3>読み取れること</h3><ul>
+        <li>起点を選ぶ段階が最大の変数。<b>合格ラインは「人が起点を選ぶ」前提の値</b></li>
+        <li>機械的な規則（語の分割・同義語・日本語の 2 文字組など）は現行を上回らなかった（37〜43%）</li>
+        <li>ランダムな起点でも 35% 出る。自動の 44% のうち、起点の良し悪しの分は約 8 ポイント</li>
+        <li>見る件数を増やすと効く（60 件 → 120 件で 83%、180 件で 94%）。判定を戻す方式は +0〜5 ポイント</li>
+      </ul></div>
+      <div class="col"><h3>この値の弱さ</h3><ul>
+        <li>題材は FocusCoach 中心（基準は 4 件で、重みの調整に使った件と同じ）。別の自作ツール の自動の起点は関数 約 48%</li>
+        <li>AI の「代役」は私（Claude）が 1 回選んだもので、製品の AI とは違う。8 件で方向を見る程度</li>
+        <li>正解の半分は軽微な変更で、変更ファイルの 73% は関数以外。<b>関数の網羅は全体の一部</b></li>
+        <li>人が起点を選ぶ操作の負担（時間・誤り）は測っていない</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section id="tentative">
+    <h2>5 仮仕様で入っている内容</h2>
+    <p class="note">仕様書に <code>[仮案-NN]</code> と付いている取り決めです（決定済みの 01・04・22 と、置き換え済みの 23 は除く）。<b>確からしさで 3 つに分けました。</b>「見直す条件」に当たったら、番号で grep して仕様を直します。</p>
+
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>番号</th><th>内容</th><th>根拠</th><th>見直す条件・弱点</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="4"><span class="tag ok">実測の裏づけあり</span>　測定・試作の結果で決めたもの</td></tr>
+          <tr><td class="id">20</td><td>合格ライン: 候補は全体の 20% かつ 60 件以下。MVP は関数 60%・ファイル 85%、拡張は 80%・90%</td><td>FocusCoach 4 件。最初の案 80%・90% は測定後に修正</td><td>起点を人が選んだ場合の値。別の起点・別の題材では届かない（R-13）</td></tr>
+          <tr><td class="id">21</td><td>洗い出しの既定: 呼び出しは両方向、本文のキーワードも起点、同じ型・ファイル・データ共有・入口を信号に、関数以外も候補</td><td>0.12A までの信号の実験</td><td>重みは手置き。件が少なく調整は見送り</td></tr>
+          <tr><td class="id">25・26</td><td>解析部品の返す形 <code>analysis/1</code>。入力の品質は未解決の呼び出し 1% 未満＝良好、5% 未満＝低下</td><td>FocusCoach から生成、スキーマ検査 0 エラー。再現しない旧方式は 24%</td><td>しきい値は 2 題材の値から。他言語では形の見直しがありうる</td></tr>
+          <tr><td class="id">27</td><td>台帳の書き込み: ジャーナル + 置き換え + ロールフォワード、操作ごとのロック</td><td>15 停止点・4 プロセスで確認</td><td>電源断・ネットワークドライブは未試験</td></tr>
+          <tr><td class="id">28</td><td>anchor の追跡: S1〜S7 の段階的な照合</td><td>FocusCoach 41 件の 68%、別の自作ツール 103 件の 41% を提案</td><td>短い関数は名前の近さに頼る。別の自作ツール は 4 割</td></tr>
+          <tr><td class="id">29</td><td>「要確認」は状態ではなく計算した印。付け替えと基準の更新は別操作</td><td>再変更の頻度を 2 つの履歴で測定（関数の 32%・9%）</td><td>アイテム単位の頻度は未測定</td></tr>
+          <tr><td class="id">30</td><td>WebView2 の外向き通信を 4 層で遮断（起動引数・設定・ハンドラ・CSP）</td><td>実測で窓自身・ページとも 0 件</td><td>実パケット（pktmon）は未実施</td></tr>
+          <tr><td class="id">31</td><td>洗い出しの回帰検査（4 件・約 50 秒・入力の指標のずれで失敗）</td><td>入力を外すと 8〜13 件の失敗で検出</td><td>FocusCoach が要るので CI の前提にしない</td></tr>
+          <tr><td class="id">32</td><td>画面と C# の JSON 契約 v1（hello・cancel・時間切れ・エラー表）</td><td>テスト 42 件 + 23 件、窓の自己検査</td><td>台帳の実操作の型・ページ分けは未実装</td></tr>
+          <tr><td class="id">34</td><td>候補は「もっと見る」で段階的に広げる。判定を戻す方式は任意の機能</td><td>模擬の人で実験</td><td>模擬の人（oracle）。実際の人では未測定</td></tr>
+          <tr><td class="id">35・40</td><td>起点は人が選ぶのが基本。取り方は 3 段（人・機械の提案・AI の提案）。3〜8 件が目安、13 件以上は警告</td><td>依頼 8 件・別の自作ツール 5 件。AI の代役は 49〜54%</td><td>AI の代役は同じモデルで 1 回。件数の目安は粗い</td></tr>
+          <tr><td class="id">36</td><td>測定は 3 層で報告（要望側・付随・関数以外）</td><td>正解の分類を機械的に実施</td><td>分類は意味を見ていない</td></tr>
+          <tr><td class="id">37・38</td><td>機能候補は型ごと + 25 関数以上の型を入口の近さで分ける。検査事項は関数単位、分岐 13 以上は展開</td><td>2 題材の局所性。FocusCoach で 198 → 454 件</td><td>型が機能と無関係な題材では弱い。しきい値は粗い</td></tr>
+          <tr><td class="id">39</td><td>システムマップは React の SVG（泡 200 まで）。関係図は Cytoscape + ELK（Worker）</td><td>描画 4 方式の測定</td><td>合成データ・画面の外の窓で測定。ラベル量・高 DPI は未測定</td></tr>
+
+          <tr class="grp"><td colspan="4"><span class="tag warn">試作・モックで確認、少数</span>　動かしたが件数や場面が少ないもの</td></tr>
+          <tr><td class="id">07・08</td><td>anchor の記号は Roslyn のドキュメントコメント ID、<code>hash</code> は <code>v1:</code> + トークン列の SHA-256 先頭 12 桁</td><td>試作の解析・追跡で使用</td><td>他言語では別の記号体系が要る</td></tr>
+          <tr><td class="id">15〜19</td><td>システムマップの配置軸（データ・機能の層）、未完了事項の定義、関連履歴の置き場、フローティングの配置、MVP の画面範囲の解釈</td><td>クリック可能なモックで確認</td><td>実データでの見やすさは未確認（MVP 順 5 で実データで描く）</td></tr>
+          <tr><td class="id">33</td><td>ログ: JSONL、項目は閉じた一覧（自由文なし）、<code>req</code>・<code>op</code> で突き合わせ、14 日 / 50 MB</td><td>試作の Bridge のログで確認</td><td>Core のログ API は未実装</td></tr>
+
+          <tr class="grp"><td colspan="4"><span class="tag info">机上の取り決め</span>　実装するときに確かめるもの</td></tr>
+          <tr><td class="id">02</td><td>ID の細則（登録年月、999 超で 4 桁、統合・廃止の扱い）</td><td>設計判断</td><td>運用で衝突が出たら見直し（U-03-2）</td></tr>
+          <tr><td class="id">05</td><td>診断コマンド名 <code>trace diag</code></td><td>設計判断</td><td>正式名称（U-01-2）で CLI 名が変わる</td></tr>
+          <tr><td class="id">06・14</td><td>台帳スキーマは JSON Schema で置き、検査は Core の型付きモデル + 手書きの規則（ライブラリは入れない）</td><td>ライセンスの検討（JsonSchema.Net 9.x は OSMF）</td><td>規則の数が増えたら再検討</td></tr>
+          <tr><td class="id">09〜13</td><td>台帳フォルダは種類別、YAML のキーは英語・値は日本語、履歴は各ファイルに追記、自動のテスト結果は SQLite、<code>local.yml</code> は共有しない</td><td>設計判断（サンプル台帳で形は確認）</td><td>実際の運用・共有（Git）で衝突したら見直し</td></tr>
+          <tr><td class="id">24</td><td>ID 同士の紐づけに相手の指紋は持たせず、上流の変化は計算して出す</td><td>設計判断</td><td>計算の負荷が大きくなったら再検討</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>未決事項（仕様に残っているもの）</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>ID</th><th>内容</th><th>優先</th></tr></thead>
+        <tbody>
+          <tr><td class="id">U-01-2</td><td>正式名称（仮称 TraceLoop・フォルダ名 SprintEye）。名前空間・exe 名・CLI 名に影響</td><td>低</td></tr>
+          <tr><td class="id">U-02-2</td><td>配布範囲（自分だけ／社内配布）と対象 OS。WebView2 は Windows 専用</td><td>中</td></tr>
+          <tr><td class="id">U-02-4</td><td>解析の出力に「テストの関数」の印（<code>role</code>）を持たせるか。既存テストの候補出しとテスト結果の取り込みに要る</td><td>中</td></tr>
+          <tr><td class="id">U-06-1</td><td>AI を使う前の社内承認で確かめる事項</td><td>中</td></tr>
+          <tr><td class="id">U-07-3</td><td>合格ラインの確定（今は仮案 20）</td><td>中</td></tr>
+          <tr><td class="id">U-05-4</td><td>システムマップの規模への対処（MVP に含めない。実機で測ってから）</td><td>中</td></tr>
+          <tr><td class="id">U-07-2</td><td>多言語の解析方式（LSP／tree-sitter）</td><td>低</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="mvp">
+    <h2>6 第一弾 MVP の目指す姿</h2>
+    <p class="lead">MVP は、<b>中心の 3 つ（逆解析・機能拡張の ID 管理・協議事項の紐づけ）が、実際の派生開発で役に立つかを先に確かめる</b>ためのプロトタイプです。完成度より、判定に要る流れを一通り通すことを優先します。</p>
+
+    <div class="cols">
+      <div class="col"><h3>できるようになること</h3><ul>
+        <li>C# のソースから機能の候補を作り、名前を付けて機能 ID を確定する</li>
+        <li>変更要求を登録し、起点（機能・キーワード・関数）から関連事項を理由つきで出し、対象／対象外（理由つき）／要調査に振り分けて附番する</li>
+        <li>附番したアイテムの状態を、コミット・テスト結果・手動で進め、コードが変わったら「要確認」を出す</li>
+        <li>Excel の Q&amp;A 表とメモを取り込み、開発アイテムに紐づけ、未決と止めているアイテムを一覧する</li>
+        <li>対応表・検査事項表・関係図を HTML／Excel で出す</li>
+        <li>Git または構成管理なし（フォルダ比較）で動く</li>
+      </ul></div>
+      <div class="col"><h3>操作の入口</h3><ul>
+        <li><b>画面は 5 つ</b>: システムマップ（閲覧と主要操作）／機能候補の確定／洗い出しの振り分け／変更要求／未決一覧（Q&amp;A 取り込みと紐づけを含む）</li>
+        <li><b>CLI（<code>trace</code>）</b>: <code>scan</code>・<code>check</code>・<code>config</code>・<code>cr new</code>・<code>impact</code>・<code>item state</code>・<code>qa import / decide</code>・<code>diag</code>・<code>scenario run</code></li>
+        <li>画面・CLI・シナリオは<b>同じコマンド経路</b>を通る（実装が重複しない・画面なしで検証できる）</li>
+      </ul></div>
+      <div class="col"><h3>守る決まり</h3><ul>
+        <li>何も設定しなければ何も外に出ない（AI・PR・登録はすべて既定 OFF）</li>
+        <li>元のソース・文書・Excel は読むだけ</li>
+        <li>自動で作るのは下書きまで。機能の境界・振り分け・紐づけは人が確定</li>
+        <li>静的に追えないつながりは「推定」と区別して表示</li>
+        <li>ログには名前・件数・ID だけを書き、ソースや協議の中身は書かない</li>
+      </ul></div>
+    </div>
+
+    <h3>MVP が合格とみなす条件（段階 1 → 2 に進む条件）</h3>
+    <div class="cols">
+      <div class="col"><span class="tag info">条件 1</span><p>段階 0 で選んだ過去の変更要求を入れ直し、洗い出しの候補が<b>実際の変更箇所を合格ライン以上含む</b>（関数 60%・ファイル 85%。起点を人が選んだ場合）</p></div>
+      <div class="col"><span class="tag info">条件 2</span><p>候補の数が<b>振り分けられる量に収まる</b>（全体の 20% かつ 60 件以下）</p></div>
+      <div class="col"><span class="tag info">条件 3</span><p>Q&amp;A 表の事項が開発アイテムに紐づき、<b>未決が一覧できる</b></p></div>
+    </div>
+
+    <h3>実装の順（検証を優先）</h3>
+    <ol class="steps">
+      <li><span class="no">0</span><span>窓の試作（WPF + WebView2 の橋渡し、画面の配信、System.CommandLine の確認）</span><span class="tag ok">済</span></li>
+      <li><span class="no">1</span><span>最小の台帳（Core）と CLI（<code>scan</code>・<code>check</code>・<code>config</code>）、シナリオによる画面なしの検証</span><span class="tag warn">次の着手</span><span class="sub">前提の確認（R-02〜R-20）は済。YAML の読み書きは原子的な書き込みの規則に従う</span></li>
+      <li><span class="no">2</span><span>逆解析 → 変更要求 → <code>trace impact</code> の縦切り（解析 → 候補 → CLI で振り分け → 台帳に保存）。合格ラインを製品のコードで測り直す</span><span class="tag bad">未着手</span><span class="sub">最大の仮説「洗い出しが実務で役に立つ」の判定がここで出る</span></li>
+      <li><span class="no">3</span><span>機能候補の確定画面</span><span class="tag bad">未着手</span></li>
+      <li><span class="no">4</span><span>未決一覧（Q&amp;A の取り込み・紐づけ確定）</span><span class="tag bad">未着手</span></li>
+      <li><span class="no">5</span><span>システムマップ（確定した実データで描く。規模は測るだけ）</span><span class="tag bad">未着手</span></li>
+      <li><span class="no">6</span><span>出力（対応表・検査事項表・関係図の HTML／Excel）と <code>trace check</code> の仕上げ</span><span class="tag bad">未着手</span></li>
+    </ol>
+
+    <h3>MVP に含めないもの</h3>
+    <p class="note">AI による要約・命名・紐づけの提案（拡張 1。既定 OFF）／XDDP 形式の出力／議事録（Word）の読み取りと Excel への書き戻し／SVN／C# 以外の言語／CI・PR・MCP への組み込み／システムマップのズーム階層と泡位置の保存。<b>所要時間は未見積もり。</b></p>
+  </section>
+
+  <section id="unknown">
+    <h2>7 未確認と限界</h2>
+    <div class="cols">
+      <div class="col"><h3>検証の範囲</h3><ul>
+        <li><b>実データでの検証はゼロ。</b>題材は自作の FocusCoach・別の自作ツール・別の C# の題材 で、実際の派生開発の案件ではない</li>
+        <li>洗い出しの基準は 4 件で、調整に使った件と同じ。重みは手置きのまま</li>
+        <li>別の C# の題材 は履歴がなく、網羅を測れていない</li>
+        <li>解析は C# だけ。Web SDK、複数 TFM、中央管理のパッケージは未対応</li>
+      </ul></div>
+      <div class="col"><h3>製品としての穴</h3><ul>
+        <li>画面は設計とモックのみ。人が候補を振り分ける作業の負担は未測定</li>
+        <li>Q&amp;A の取り込みは架空の表だけ。実物の書式の揺れは未確認</li>
+        <li>ネットワークドライブ・電源断での台帳の書き込みは未試験</li>
+        <li>NuGet 未取得の PC での解析、SDK の探索（自己完結の配布）は未確認</li>
+      </ul></div>
+      <div class="col"><h3>運用上の注意</h3><ul>
+        <li>CI の手元の通しで、時間に敏感な 2 手順が 1 回だけ失敗（原因は未特定。runner では 4 回とも成功）</li>
+        <li>GitHub Actions のバージョンは未固定（Node 20 の非推奨の警告）</li>
+        <li>AI を使う場合の利用条件は 2026-11-03 時点の読み取り。実装前に再確認が要る</li>
+        <li>配布範囲（自分だけ／社内）が未決。社内配布なら承認と配布手順が先に要る</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section id="next">
+    <h2>8 次の一手</h2>
+    <p class="lead">順 1（最小の台帳と CLI）に着手できます。前提の確認はすべて済んでいます。最初の山場は<b>順 2 の縦切り</b>で、「洗い出しが実務で役に立つか」の判定が製品のコードで初めて出ます。</p>
+    <div class="cols">
+      <div class="col"><h3>決めておくと進めやすい</h3><ul>
+        <li>配布範囲（<span class="id">U-02-2</span>）: 社内配布なら承認と配布手順を先に</li>
+        <li>テストの関数の識別（<span class="id">U-02-4</span>）: 順 2 より前に仕様を決めたい</li>
+        <li>正式名称（<span class="id">U-01-2</span>）: コード・CLI 名・名前空間に効くので、早いほど改名の手間が減る</li>
+      </ul></div>
+      <div class="col"><h3>この先の見通し（未見積もり）</h3><ul>
+        <li>順 1〜2: 台帳と洗い出しの縦切り。判定の材料が出る</li>
+        <li>順 3〜5: 確定・振り分け・未決・システムマップの画面</li>
+        <li>順 6: 出力と検査。その後、拡張 1（AI・XDDP）に進むかを判断</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <footer>出典: <code>docs/spec/01〜08</code>・<code>docs/plan.md</code>・<code>docs/review/</code>（2026-11-07 時点）。数値は FocusCoach・別の自作ツール・別の C# の題材 の履歴での測定で、実データの案件では測っていません。</footer>
+</div>

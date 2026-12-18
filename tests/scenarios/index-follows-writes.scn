@@ -1,0 +1,11 @@
+# 索引（SQLite）は、スキャンで作り、そのあとの書き込みで自動で追いつく。外から変わったときは、次のスキャンが検知して追いつく
+fixture samples/ledger-focuscoach
+!scan
+expect exit == 1
+expect sqlite.entities.count == 12
+expect sqlite.files.count == 9
+expect log.count ev=ledger.stale action=rebuild == 0
+cr new "書き込みで索引が追いつく"
+expect sqlite.entities.count == 13
+expect sqlite.files.count == 10
+expect log.count ev=ledger.stale == 0

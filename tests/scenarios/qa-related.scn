@@ -1,0 +1,42 @@
+# 協議どうしの関連（段階 B）: 波及先の確認・関連の記録・付随解決・新しい協議。点検は確かめ済みの組を出さず、ログに中身は出ない
+fixture samples/ledger-focuscoach
+stage samples/qa/FC_QA_sample.xlsx
+stage samples/qa/fc-qa.profile.yml
+as sample-user
+qa import FC_QA_sample.xlsx --profile fc-qa.profile.yml
+qa ripple Q2611_002
+expect out ~= に関係しそうな、結論済みの協議: 2 件
+expect out ~= 同じ機能 F2611_001
+expect out ~= ソースの解析が無いので
+qa ripple Q2611_001
+expect out ~= の決定が効きそうな、未決の協議: 1 件
+!qa relate Q2611_002 Q2611_001 --kind 付随解決 code=E_BAD_REQUEST
+expect err ~= resolve-by
+!qa relate Q2611_002 Q9999_001 --kind 関連 code=E_BAD_REQUEST
+expect err ~= 台帳にありません
+qa relate Q2611_002 Q2611_001 --kind 関係なし --note "別の話"
+expect yaml.Q2611_002.related.0.kind == 関係なし
+expect yaml.Q2611_002.related.0.to == Q2611_001
+qa ripple Q2611_002
+expect out ~= に関係しそうな、結論済みの協議: 1 件
+!qa resolve-by Q2611_003 Q2611_001 --kind 付随解決 code=E_BAD_REQUEST
+expect err ~= 案があります
+qa resolve-by Q2611_002 Q2611_005 --kind 付随解決 --note "回答で足りる"
+expect out ~= 付随して解決しました
+expect yaml.Q2611_002.status == 回答済み（決定不要）
+expect yaml.Q2611_002.related.1.kind == 付随解決
+qa add "決定から出た新しい事項" --question "どうするか" --parent Q2611_001 --ref F2611_001
+expect out ~= 協議を起こしました: Q2611_054
+expect yaml.Q2611_054.status == 未回答
+expect yaml.Q2611_054.parent == Q2611_001
+expect yaml.Q2611_054.refs.0.to == F2611_001
+qa decide Q2611_003 --alt B
+sweep
+expect out ~= ③ 点検
+expect log.count ev=ledger.op type=qa_relate outcome=ok == 1
+expect log.count ev=ledger.op type=qa_resolve_by outcome=ok == 1
+expect log.count ev=ledger.op type=qa_add outcome=ok == 1
+expect log.lacks 別の話
+expect log.lacks 回答で足りる
+expect log.lacks 決定から出た新しい事項
+expect check.violations == 0

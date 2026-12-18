@@ -1,0 +1,11 @@
+schema: 1
+title: open the sample ledger and visit every screen from the navigation bar
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navOverview },    reach: { state: Overview, within: 5s } }
+  - { on: app, do: { click: navFeatures },    reach: { state: Features, within: 5s } }
+  - { on: app, do: { click: navDiscussions }, reach: { state: Discussions, within: 5s } }
+  - { on: app, do: { click: navStart },       reach: { state: Workflow, within: 5s } }
+  - { on: app, do: { click: navMap },         reach: { state: Map, within: 5s } }

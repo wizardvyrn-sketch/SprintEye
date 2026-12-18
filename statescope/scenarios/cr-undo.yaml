@@ -1,0 +1,16 @@
+schema: 1
+title: a triage decision (to investigate) is returned to undecided on the change-request screen (0.81A)
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navChanges }, reach: { state: Changes, within: 5s } }
+  - { on: app, do: { click: crTabTriage }, reach: { state: CrTriage, within: 10s } }
+  - { on: app, do: { click: triPick2 }, reach: { state: TriPickedOne, within: 3s } }
+  - { on: app, do: { click: triInvestigate }, reach: { state: TriPickedOne, within: 3s } }
+  - { on: app, do: { click: triApply }, reach: { state: TriInvestigated, within: 5s } }
+  - note: wait until the toast is gone. The agent keeps reading the old toast element while it is shown, and would miss the next one
+    on: app
+    reach: { state: TriInvestigatedQuiet, within: 8s }
+  - { on: app, do: { click: triPick2 }, reach: { state: TriPickedOne, within: 3s } }
+  - { on: app, do: { click: triUndo }, reach: { state: TriUndone, within: 5s } }

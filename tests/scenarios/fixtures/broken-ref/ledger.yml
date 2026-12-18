@@ -1,0 +1,6 @@
+schema: 1
+system: "Broken"
+mode: "単独"
+roots:
+  - name: "app"
+    scm: "git"

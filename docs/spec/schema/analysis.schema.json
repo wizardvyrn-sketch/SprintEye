@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/traceloop/analysis.schema.json",
+  "title": "TraceLoop 解析部品の出力 analysis/1",
+  "description": "spec 02 §2.4（U-02-1）。解析部品（言語ごと）が返す形。台帳（YAML）・検査・洗い出しは、この形にだけ依存する（C# 以外を足しても変えない）。台帳に流れる語（kind の日本語・certainty・input.level）は台帳の語、内部の値は英語の識別子。SQLite に入れる（作り直せる控え）。",
+  "type": "object",
+  "required": ["schema", "analyzer", "source", "input", "symbols", "entries", "calls", "data", "branches"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "analysis/1" },
+    "analyzer": {
+      "type": "object",
+      "description": "どの解析部品か。台帳の analysis_runs[].analyzer にそのまま写す",
+      "required": ["id", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "解析部品の識別子（例 csharp-roslyn）。言語ごとに 1 つ" },
+        "version": { "type": "string", "minLength": 1, "description": "解析部品の版。出力の意味が変わったら上げる" },
+        "engine": { "type": "string", "description": "下回り（例 Roslyn 5.9.0）。情報のみ" },
+        "fingerprint": { "type": "string", "description": "symbols[].fp の方式の名前と版（例 tokenbag/1）。同じ方式の指紋どうしだけ比べる。方式が変わったら追跡は前回の指紋を使えない（S1・S2 のみ）" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "解析したソースの版。台帳の analysis_runs[].source に写す",
+      "required": ["root", "vcs", "tree"],
+      "additionalProperties": false,
+      "properties": {
+        "root": { "type": "string", "minLength": 1 },
+        "vcs": { "enum": ["git", "svn", "none"] },
+        "rev": { "type": ["string", "null"], "description": "構成管理のリビジョン。none なら null" },
+        "dirty": { "type": "boolean", "description": "リビジョンと作業ツリーが違う（未コミットの変更あり）。true なら rev だけでは再現できないので tree で見る" },
+        "tree": { "type": "string", "pattern": "^v\\d+:[0-9a-f]{12,64}$", "description": "解析したファイル群（相対パスと内容）のハッシュ。同じ値なら同じソース" }
+      }
+    },
+    "input": {
+      "type": "object",
+      "description": "解析の入力の診断（解決できなかったものを隠さない。R-02・R-03）",
+      "required": ["level", "calls", "unresolved_calls", "projects"],
+      "additionalProperties": false,
+      "properties": {
+        "level": { "enum": ["良好", "低下", "不良"], "description": "未解決の呼び出しの割合で決める [仮案-26]: 1% 未満＝良好、5% 未満＝低下、それ以上＝不良" },
+        "calls": { "type": "integer", "minimum": 0 },
+        "unresolved_calls": { "type": "integer", "minimum": 0 },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "calls", "resolved", "candidate_only", "unresolved"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "tfm": { "type": "string" },
+              "source_files": { "type": "integer", "minimum": 0 },
+              "generated": { "enum": ["obj", "synthesized", "none"], "description": "生成コード（obj の本物／XAML からの合成／なし）" },
+              "calls": { "type": "integer", "minimum": 0 },
+              "resolved": { "type": "integer", "minimum": 0 },
+              "candidate_only": { "type": "integer", "minimum": 0, "description": "1 つに決まらず候補だけ（呼び出しの辺は推定になる）" },
+              "unresolved": { "type": "integer", "minimum": 0 },
+              "errors": { "type": "object", "description": "コンパイラのエラー ID ごとの件数（不足している参照の手がかり）", "additionalProperties": { "type": "integer", "minimum": 0 } },
+              "notes": { "type": "array", "items": { "type": "string" }, "description": "再現できなかった入力の注記（パッケージが無い、未対応の設定など）。ファイル名・パッケージ名のみ" }
+            }
+          }
+        }
+      }
+    },
+    "symbols": {
+      "type": "array",
+      "description": "解析で見つけた記号。anchor の素材（symbol・hash）",
+      "items": {
+        "type": "object",
+        "required": ["symbol", "kind", "file", "hash"],
+        "additionalProperties": false,
+        "properties": {
+          "symbol": { "type": "string", "minLength": 1, "description": "言語ごとの安定した名前。C# は Roslyn のドキュメントコメント ID（spec 03 §3.6.3）" },
+          "kind": { "enum": ["関数", "型", "ファイル", "XAML要素", "設定キー", "その他"], "description": "anchor の kind と同じ語" },
+          "project": { "type": "string" },
+          "file": { "type": "string", "description": "root からの相対パス。区切りは /" },
+          "container": { "type": ["string", "null"], "description": "含む型の symbol" },
+          "hash": { "type": "string", "pattern": "^v\\d+:[0-9a-f]{12,64}$" },
+          "tokens": { "type": "integer", "minimum": 0, "description": "本体のトークン数。短い本体は類似度が当てにならないので、追跡の規則が大きさを見る（spec 03 §3.6.14）" },
+          "fp": { "type": "string", "description": "本体の指紋（analyzer.fingerprint の方式。tokenbag/1 は 32 ビットのトークンハッシュの多重集合を並べて base64）。anchor には入れない（SQLite のみ）。追跡で前回の本体との類似度を測るのに使う" },
+          "lines": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "minItems": 2, "maxItems": 2, "description": "開始・終了の行。表示用で、台帳には保存しない（ずれるため）" },
+          "synthetic": { "type": "boolean", "description": "宣言が無い擬似の記号（トップレベルステートメントの <Main>$ など）" },
+          "terms": { "type": "string", "description": "洗い出しの素材: 本体の語（小文字・重複なし・空白区切り。文字列リテラルを含む）。キーワードの一致を見る。SQLite のみ" },
+          "comment": { "type": "string", "description": "洗い出しの素材: 本体のコメント（小文字）。SQLite のみ" },
+          "types": { "type": "array", "items": { "type": "string" }, "description": "洗い出しの素材: 本体が参照するユーザー定義の型（symbol。自分の型は除く）。共有する型の信号に使う" },
+          "wire": { "type": "boolean", "description": "洗い出しの素材: 配線の規則に合う関数（フレームワークの基底の上書き On*・ExecuteAsync、Main、イベント購読が 3 つ以上）。入口に近い信号" },
+          "generated": { "type": "boolean", "description": "生成コード（WPF の App.g.cs の Main など）の記号。file は生成物（obj）ではなく元のソース（XAML）にする。台帳の anchor にできるようにするため" }
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "description": "入口。kind は spec 03 §3.6.4 の語",
+      "items": {
+        "type": "object",
+        "required": ["symbol", "kind", "certainty"],
+        "additionalProperties": false,
+        "properties": {
+          "symbol": { "type": "string" },
+          "kind": { "enum": ["XAMLイベント", "イベント購読", "コマンド", "API", "周期処理", "通信受信", "main", "その他"] },
+          "certainty": { "enum": ["確実", "推定"] },
+          "evidence": { "type": "string", "description": "なぜ入口と判断したか（人が読む 1 行）" }
+        }
+      }
+    },
+    "calls": {
+      "type": "array",
+      "description": "呼び出しの辺（同じ組は 1 本にまとめ、count に回数）",
+      "items": {
+        "type": "object",
+        "required": ["from", "to", "certainty", "via"],
+        "additionalProperties": false,
+        "properties": {
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "certainty": { "enum": ["確実", "推定"], "description": "確実＝1 つに解決でき実体が決まる。推定＝候補が複数、または仮想・抽象・インターフェース（実行時の実体は別）、文字列・リフレクション" },
+          "via": { "enum": ["direct", "event", "dispatch", "ambiguous", "delegate", "reflection", "config"], "description": "つながり方。direct＝直接の呼び出し、event＝イベント購読のハンドラ、dispatch＝仮想・インターフェース経由、ambiguous＝候補が複数、delegate＝デリゲートの呼び出し、reflection/config＝名前や設定で決まる" },
+          "count": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "data": {
+      "type": "array",
+      "description": "データの読み書き（ユーザーのソースで宣言したフィールド・プロパティ。DB の表・ファイル・設定キーなどは言語に依らず target に入れる）",
+      "items": {
+        "type": "object",
+        "required": ["symbol", "target", "access", "certainty"],
+        "additionalProperties": false,
+        "properties": {
+          "symbol": { "type": "string", "description": "読み書きする側" },
+          "target": { "type": "string", "description": "される側（記号の ID、または table:名前・file:パス・config:キー）" },
+          "access": { "enum": ["read", "write", "both"] },
+          "certainty": { "enum": ["確実", "推定"] },
+          "count": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "branches": {
+      "type": "array",
+      "description": "分岐。MVP から出す（粒度は spec 04 §4.2 手順 6: 関数単位＋分岐が 13 以上の関数だけ分岐単位に展開）",
+      "items": {
+        "type": "object",
+        "required": ["symbol", "kind", "locator"],
+        "additionalProperties": false,
+        "properties": {
+          "symbol": { "type": "string" },
+          "kind": { "enum": ["if", "switch", "loop", "catch", "ternary", "other"] },
+          "locator": { "type": "string", "description": "分岐条件を人が読める形で（台帳の basis.locator と同じ）。行番号は持たない" }
+        }
+      }
+    }
+  }
+}

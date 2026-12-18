@@ -1,0 +1,10 @@
+# 台帳の設定（共有してよい内容だけ。PC 固有のパスは local.yml）
+# ※ 架空の例。FocusCoach を題材にしているが、記号名・ハッシュ・経緯は実在とは限らない。
+schema: 1
+system: "FocusCoach"
+mode: "単独"
+roots:
+  - name: "app"
+    scm: "git"
+    lang: ["csharp"]
+    exclude: ["**/bin/**", "**/obj/**"]

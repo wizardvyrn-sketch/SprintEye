@@ -1,0 +1,43 @@
+# 変更要求を閉じる: 完了判定・強制・持ち越し（バックログ）・中止・確認済み・未了の一覧・保守資料。ログには中身が出ない
+fixture samples/ledger-focuscoach
+clock 2026-11-10T10:00:00+09:00
+as sample-user
+cr new "シナリオの終了テスト"
+expect out ~= C2611_002
+item add C2611_002 "シナリオ実装した仕事" --status 実装済み
+item add C2611_002 "シナリオこれからの仕事"
+!cr close C2611_002 code=E_BAD_REQUEST
+expect err ~= 完了判定を満たしていません
+!cr close C2611_002 --force code=E_BAD_REQUEST
+expect err ~= 理由を残してください
+!item verify C2611_002-02 --method レビュー code=E_BAD_REQUEST
+expect err ~= 確認済みにできるのは
+item verify C2611_002-01 --method レビュー --note 目視
+expect out ~= 確認済みにしました: C2611_002-01
+expect yaml.C2611_002.items.0.status == 確認済み
+expect yaml.C2611_002.items.0.verified.by == sample-user
+backlog
+expect out ~= C2611_002-02
+cr close C2611_002 --carry-over "シナリオのバックログ"
+expect out ~= 完了にしました: C2611_002
+expect yaml.C2611_002.status == 完了
+expect yaml.C2611_002.items.1.status == 対象外
+expect yaml.C2611_003.status == 起票
+expect yaml.C2611_003.items.0.summary == シナリオこれからの仕事
+backlog
+expect out ~= C2611_003
+!cr close C2611_002 code=E_BAD_REQUEST
+expect err ~= すでに完了です
+!cr cancel C2611_003 code=E_BAD_REQUEST
+expect err ~= 中止には理由を残してください
+!item verify C2611_002-01 code=E_BAD_REQUEST
+expect err ~= --method は
+cr cancel C2611_003 --reason 不要になった
+expect yaml.C2611_003.status == 中止
+expect yaml.C2611_003.closed.reason == 不要になった
+report --out out
+expect out ~= 保守資料を出力しました
+check
+expect exit == 0
+sweep
+expect exit == 0

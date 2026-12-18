@@ -1,0 +1,36 @@
+# 決定の反映（段階 C）: 決定を反映するアイテムを足す・決定を変えると decided_by が付け替わり、確かめ直すまで点検が知らせる。ログに中身は出ない
+fixture samples/ledger-focuscoach
+stage samples/qa/FC_QA_sample.xlsx
+stage samples/qa/fc-qa.profile.yml
+as sample-user
+qa import FC_QA_sample.xlsx --profile fc-qa.profile.yml
+!qa reflect Q2611_003 code=E_BAD_REQUEST
+expect err ~= 決定済みの協議だけ
+qa decide Q2611_003 --alt A
+qa link C2611_001 Q2611_003
+sweep
+expect out ~= 決定したのに、反映する開発アイテムが無い（1 件）
+!qa reflect Q2611_003 --cr C2611_999 code=E_BAD_REQUEST
+expect err ~= 結び付いた終わっていない変更要求ではありません
+qa reflect Q2611_003 --summary "しおりを自動で作る"
+expect out ~= 決定を反映するアイテムを足しました: C2611_001-04
+expect yaml.C2611_001.items.3.decided_by == Q2611_003-A
+expect yaml.C2611_001.items.3.status == 未着手
+!qa reflect Q2611_003 code=E_BAD_REQUEST
+expect err ~= すでにあります
+qa decide Q2611_003 --alt B
+expect out ~= C2611_001-04 の decided_by を Q2611_003-B に付け替えました
+expect yaml.C2611_001.items.3.decided_by == Q2611_003-B
+sweep
+expect out ~= 決定が変わったのに、確かめ直していない開発アイテム（1 件）
+expect out ~= trace item reconfirm
+item reconfirm C2611_001-04
+expect out ~= 決定の変更を確かめ直しました
+!item reconfirm C2611_001-04 code=E_BAD_REQUEST
+expect err ~= 確かめ直すもの
+sweep
+expect out ~= ③ 点検
+expect log.count ev=ledger.op type=qa_reflect outcome=ok == 1
+expect log.count ev=ledger.op type=item_reconfirm outcome=ok == 1
+expect log.lacks しおりを自動で作る
+expect check.violations == 0

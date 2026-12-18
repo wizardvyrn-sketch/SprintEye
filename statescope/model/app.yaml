@@ -1,0 +1,64 @@
+schema: 1
+# 0.83C: StateScope's UIA agent looks for an element that is not there yet at 0.3 s, doubling up to 2 s. A toast that is
+# re-created, or the items of another tab on the same screen, can be unreadable for about 2 s (measured on cr-triage), so the
+# default 500 ms reported them as undefined states. The reach deadlines of the steps are not affected by this.
+settings: { undefinedSettle: 3s }
+terminals:
+  app:
+    states:
+      # 0.73A: a feature picked on the map lists its open items first; done / out-of-scope ones are folded and absent when there are none (sample F2611_001: 3 open)
+      MapFeatureItems: { screen: Map, expect: { panelFeature.exists: true, itemsOpen.exists: true, itemsDone.exists: false, itemsExcluded.exists: false } }
+      # 0.79B: an implementation gap always says why (F2611_002 has only an entry point that is not in the analysed source; no items)
+      MapEntryReason: { screen: Map, expect: { panelFeature.exists: true, itemsOpen.exists: false, scopeNoteList.text: { pattern: "Advance_Click.*入口の" } } }
+      # system map: the header shows the ledger's counts (refreshed after every write, 0.65B)
+      MapEnglish:     { screen: Map, expect: { hdr.text: "Features 4 · Change requests 1 · Open 8", navMap.text: "System map", srcApp.text: { pattern: "input Good$" } } }
+      MapAfterAccept: { screen: Map, expect: { hdr.text: "機能 5・変更要求 1・未決 8" } }
+      Map:            { screen: Map, expect: { hdr.text: "機能 4・変更要求 1・未決 8", navMap.text: "システムマップ" } }
+      Overview:       { screen: Overview, expect: { cardFeatures.text: "4" } }
+      # feature-candidate confirmation (spec 04 §4.2 steps 3-4). Specific states first.
+      FeatAccepted:   { screen: Features, expect: { hdr.text: "機能 5・変更要求 1・未決 8", ftCounts.text: "候補 5 件・確定済み 3 件・表示 2 件", ftPickA.exists: false, ftAccept.enabled: false, toastOk.text: { pattern: "「試しの機能」を確定しました$" } } }
+      FeatBundled:    { screen: Features, expect: { hdr.text: "機能 5・変更要求 1・未決 8", ftCounts.text: "候補 5 件・確定済み 4 件・表示 1 件", ftPickA.exists: false, ftPickB.exists: false, ftAccept.enabled: false } }
+      FeatPickedTwo:  { screen: Features, expect: { ftSelection.text: { pattern: "^2 件を選択中（関数 4・" }, ftAccept.enabled: true } }
+      FeatPicked:     { screen: Features, expect: { ftSelection.text: { pattern: "^1 件を選択中（関数 2・" }, ftAccept.enabled: true } }
+      FeatPickedNoName: { screen: Features, expect: { ftSelection.text: { pattern: "^1 件を選択中" }, ftName.value: "", ftAccept.enabled: false } }
+      FeaturesEnglish: { screen: Features, expect: { navFeatures.text: "Confirm feature candidates", hdr.text: "Features 4 · Change requests 1 · Open 8", ftAccept.enabled: false } }
+      FeatFromOverview: { screen: Features, expect: { ftCounts.text: "候補 5 件・確定済み 2 件・表示 3 件", back.exists: true } }
+      Features:       { screen: Features, expect: { hdr.text: "機能 4・変更要求 1・未決 8", ftCounts.text: "候補 5 件・確定済み 2 件・表示 3 件", ftSelection.text: { pattern: "^0 件を選択中" }, ftAccept.enabled: false } }
+      # open discussions: Q2611_002 (no alternatives, unanswered, blocks one development item)
+      TalkConcluded:  { screen: Discussions, expect: { hdr.text: "機能 4・変更要求 1・未決 7", q2.exists: false } }
+      TalkProceedForm: { screen: Discussions, expect: { dsDetail.exists: true, proceed.enabled: true, release.checked: true } }
+      TalkAnswerEmpty: { screen: Discussions, expect: { dsDetail.exists: true, answerText.value: "", answer.enabled: false } }
+      TalkAnswerForm: { screen: Discussions, expect: { dsDetail.exists: true, answer.enabled: true } }
+      TalkOpen:       { screen: Discussions, expect: { dsDetail.exists: true, hProceed.exists: true, hdr.text: "機能 4・変更要求 1・未決 8" } }
+      Discussions:    { screen: Discussions, expect: { dsDetail.exists: false, q2.exists: true } }
+      # change requests (0.78A): C2611_001 is held by 4 items (demo adds -04 to the sample ledger) and Q2611_002; carrying over to a new title adds a change request (its ID depends on the month, so it is not named)
+      CrCarried:      { screen: Changes, expect: { hdr.text: "機能 4・変更要求 2・未決 8", crClosedState.text: { pattern: "^完了しました" }, crReopen.enabled: false, toastOk.text: "C2611_001 を閉じ、残りを持ち越しました" } }
+      CrCarryReady:   { screen: Changes, expect: { crCarry.enabled: true } }
+      CrCloseOpen:    { screen: Changes, expect: { crCheck.text: "完了の条件を満たしていません（5 件）", crCarry.enabled: false, crForce.enabled: false } }
+      # change requests (0.77A): pick items and change their status together (same rules as trace item bulk-status)
+      CrItemDone:     { screen: Changes, expect: { crSt3.text: "実装済み", crPicked.text: "0 件選択中", crApply.enabled: false, toastOk.text: "1 件の状態を変えました" } }
+      CrPickedOpen:   { screen: Changes, expect: { crPicked.text: "4 件選択中", crApply.enabled: true } }
+      CrPickedOne:    { screen: Changes, expect: { crPicked.text: "1 件選択中", crApply.enabled: true, crSt3.text: "未着手" } }
+      # change requests (0.80A): triage the candidates of the latest run (C2611_001, run 2 by demo) and number an item
+      # 0.81A: a word added to the recorded start (memo) and run again replaces the change request's starts; undo returns a decision to undecided
+      TriRerun:       { screen: Changes, expect: { triCounts.text: { pattern: "^実行 3: " }, toastOk.text: { pattern: "^洗い出しました（実行 3・" } } }
+      TriStartAdded:  { screen: Changes, expect: { start0.text: { pattern: "^キーワード memo" }, start1.text: { pattern: "^キーワード search · 関数 [0-9]+ 件$" }, impactRun.text: "この起点で洗い出す" } }
+      TriStartsOpen:  { screen: Changes, expect: { start0.text: { pattern: "^キーワード memo" }, impactRun.text: "洗い出しをやり直す", startAddWord.enabled: false } }
+      TriWordTyped:   { screen: Changes, expect: { startWord.value: "search", startAddWord.enabled: true, impactRun.text: "洗い出しをやり直す" } }
+      TriUndone:      { screen: Changes, expect: { triSt2.text: "未決", triPicked.text: "0 件選択中", toastOk.text: "1 件を未決に戻しました" } }
+      CrTriage:       { screen: Changes, expect: { triCounts.text: { pattern: "^実行 2: 候補 [0-9]+ 件のうち決定済み 0 件・未決 [0-9]+ 件$" }, triPicked.text: "0 件選択中", triApply.enabled: false } }
+      TriPickedOne:   { screen: Changes, expect: { triPicked.text: "1 件選択中", triApply.enabled: true } }
+      TriInvestigated: { screen: Changes, expect: { triSt2.text: "要調査", triPicked.text: "0 件選択中", toastOk.text: "1 件を要調査に振り分けました" } }
+      # 0.83D: the same screens after the toast has gone (the next write is made only then, see the scenarios)
+      TriInvestigatedQuiet: { screen: Changes, expect: { triSt1.text: "未決", triSt2.text: "要調査", triSt3.text: "未決", triPicked.text: "0 件選択中", toastOk.exists: false } }
+      TriExcludedQuiet: { screen: Changes, expect: { triSt1.text: "未決", triSt3.text: "対象外", triPicked.text: "0 件選択中", toastOk.exists: false } }
+      TriNeedsReason: { screen: Changes, expect: { triPicked.text: "1 件選択中", triReason.exists: true, triApply.enabled: false } }
+      TriExcluded:    { screen: Changes, expect: { triSt3.text: "対象外", toastOk.text: "1 件を対象外に振り分けました" } }
+      TriTargeted:    { screen: Changes, expect: { triSt1.text: "対象 C2611_001-05", triPick1.enabled: false, triCounts.text: { pattern: "決定済み 3 件・未決 [0-9]+ 件$" }, toastOk.text: "1 件を対象に振り分けました" } }
+      CrItemNumbered: { screen: Changes, expect: { crSt5.text: "未着手", crPicked.text: "0 件選択中" } }
+      Changes:        { screen: Changes, expect: { crDetail.exists: true, crPicked.text: "0 件選択中", crApply.enabled: false } }
+      Workflow:       { screen: Workflow }
+    forbidden:
+      - { process: crashed }
+      - { process: exited }
+      - { expect: { toastError.exists: true }, name: error toast }

@@ -1,0 +1,33 @@
+# 一括の操作（--dry-run・条件・整理）と、閉じた変更要求の開き直し。ログには中身が出ない
+fixture samples/ledger-focuscoach
+clock 2026-11-10T10:00:00+09:00
+as sample-user
+cr new "一括のテスト"
+item add C2611_002 "名前の整理その 1"
+item add C2611_002 "名前の整理その 2"
+item add C2611_002 "別の仕事" --status 実装済み
+!item bulk-verify --method レビュー code=E_BAD_REQUEST
+expect err ~= --cr
+item bulk-verify --cr C2611_002 --match 整理 --method 整理 --dry-run
+expect out ~= 確認済みにできるもの 2 件
+expect out ~= 書きません
+expect yaml.C2611_002.items.0.status == 未着手
+!item bulk-verify --cr C2611_002 --match 存在しない --method 整理 code=E_BAD_REQUEST
+expect err ~= 対象がありません
+item bulk-verify --cr C2611_002 --match 整理 --method 整理 --note 一括
+expect out ~= 確認済みにしました: 2 件
+expect yaml.C2611_002.items.0.verified.method == 整理
+expect yaml.C2611_002.items.1.status == 確認済み
+item bulk-status --cr C2611_002 --from 実装済み --to 対象外 --reason まとめて
+expect yaml.C2611_002.items.2.status == 対象外
+!item bulk-status --cr C2611_002 --to 対象外 code=E_BAD_REQUEST
+cr close C2611_002
+expect yaml.C2611_002.status == 完了
+!item bulk-verify --cr C2611_002 --method 整理 code=E_BAD_REQUEST
+expect err ~= cr reopen
+!cr reopen C2611_002 code=E_BAD_REQUEST
+expect err ~= 理由
+cr reopen C2611_002 --reason 整理のやり直し
+expect yaml.C2611_002.status == 対応中
+!cr reopen C2611_002 --reason もう一度 code=E_BAD_REQUEST
+expect err ~= 閉じていません

@@ -1,0 +1,16 @@
+# ソースの版が変わると解析し直し、結果は最新の 1 回の分に置き換わる（古い版は持たない）。YAML の索引を作り直しても解析結果は消えない
+fixture samples/ledger-focuscoach
+source app samples/csharp-mini/v1
+scan --reverse
+expect sqlite.an_symbols.count == 15
+expect sqlite.an_data.count == 11
+replace @app/src/MiniApp.Cli/Program.cs "changed" "変わった"
+scan --reverse
+expect log.count ev=scan.done skipped=false == 2
+expect log.count ev=scan.done skipped=true == 0
+expect sqlite.an_symbols.count == 15
+expect sqlite.an_state.count == 1
+scan --rebuild
+expect out ~= 作り直し
+expect sqlite.an_symbols.count == 15
+expect sqlite.an_state.count == 1

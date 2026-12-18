@@ -1,0 +1,28 @@
+# 取り込みファイルのシナリオ用（架空）
+format: "traceloop-import/1"
+root: "app"
+features:
+  - key: "f-timer"
+    name: "シナリオ機能タイマー"
+    summary: "シナリオ用の機能の要約"
+    files: ["src/Timer/"]
+  - key: "f-note"
+    name: "シナリオ機能ノート"
+    files: ["src/Note/NoteService.cs"]
+changes:
+  - key: "c-one"
+    title: "シナリオ変更要求一つ目"
+    features: ["f-timer"]
+    items:
+      - key: "i-one"
+        summary: "シナリオ影響個所一つ目"
+        feature: "f-timer"
+        target: { file: "src/Timer/TimerService.cs", hint: "TimerService.Start" }
+      - key: "i-two"
+        kind: "追加テスト"
+        summary: "シナリオ追加テスト"
+        status: "実装済み"
+questions:
+  - key: "q-one"
+    title: "シナリオ協議事項"
+    features: ["f-note"]

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 画面（WebView2 の中の React）と Core をつなぐ契約 v1（spec 05 §5.7）。窓の型に依存しない純粋な部分で、Linux でも headless にテストできる。 -->
+  <PropertyGroup>
+    <RootNamespace>TraceLoop.Bridge</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TraceLoop.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TraceLoop.Core\TraceLoop.Core.csproj" />
+  </ItemGroup>
+</Project>

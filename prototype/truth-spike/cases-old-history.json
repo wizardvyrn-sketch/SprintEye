@@ -1,0 +1,12 @@
+{
+  "subject": "old-history",
+  "note": "R-13: 別の自作ツール（旧履歴）の旧履歴（GitHub の private・アーカイブ済みの元のリポジトリ。手元の公開用は 3 コミットのみ）。起点は固定の規則でコミットメッセージから自動（auto: subject）。コミットは、前の版の関数の変更・削除（正解）が 3 件以上あるもの",
+  "cases": [
+    { "sha": "52a18fb", "version": "R0 fix",     "auto": "subject" },
+    { "sha": "64f80d8", "version": "MVVM",       "auto": "subject" },
+    { "sha": "425abb4", "version": "format v2",  "auto": "subject" },
+    { "sha": "d137308", "version": "W-04 a",     "auto": "subject" },
+    { "sha": "a8537aa", "version": "W-04 b",     "auto": "subject" },
+    { "sha": "dba00c8", "version": "log share",  "auto": "subject" }
+  ]
+}

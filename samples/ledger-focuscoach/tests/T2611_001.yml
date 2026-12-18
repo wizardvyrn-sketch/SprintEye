@@ -1,0 +1,21 @@
+id: "T2611_001"
+feature: "F2611_001"
+aspect: "境界"
+statement: "中断前のサブタスクが 0 件のとき、再開カードを出さずに通常の開始画面にする"
+basis:
+  root: "app"
+  file: "src/FocusCoach.Core/ReturnPanel.cs"
+  kind: "関数"
+  symbol: "M:FocusCoach.Core.ReturnPanel.Build(FocusCoach.Core.WorkState)"
+  locator: "if (state.Checklist.Count == 0)"
+  hash: "v1:5e1a90c4d7f3"
+status: "有効"
+existing_tests:
+  - anchor:
+      root: "app"
+      file: "tests/FocusCoach.Core.Tests/ReturnPanelTests.cs"
+      kind: "関数"
+      symbol: "M:FocusCoach.Core.Tests.ReturnPanelTests.Build_NoSubtasks_ReturnsNull"
+    certainty: "推定"
+    matched_by: "名前"
+created: { by: "sample-user", at: "2026-11-05T15:30:00+09:00" }

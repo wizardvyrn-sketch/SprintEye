@@ -1,0 +1,16 @@
+schema: 1
+title: an item of a change request is picked and its status changed on the screen; "pick unfinished" picks the open ones
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navChanges }, reach: { state: Changes, within: 5s } }
+  - { on: app, do: { click: crPick3 }, reach: { state: CrPickedOne, within: 3s } }
+  - note: the default action is "change status" to implemented (same rules as trace item bulk-status)
+    on: app
+    do: { click: crApply }
+    reach: { state: CrItemDone, within: 5s }
+  - note: the four items are all still unfinished (implemented, waiting, implemented, not started)
+    on: app
+    do: { click: crPickOpen }
+    reach: { state: CrPickedOpen, within: 3s }

@@ -1,0 +1,39 @@
+id: "F2611_001"
+name: "再開カードの表示"
+summary: "中断から戻ったときに、直前の作業と次の一歩を 1 枚のカードで見せる"
+status: "有効"
+origin:
+  kind: "逆解析"
+  run: "2026-11-05"
+scope:
+  entries:
+    - anchor:
+        root: "app"
+        file: "src/FocusCoach.App/MainWindow.xaml.cs"
+        kind: "関数"
+        symbol: "M:FocusCoach.App.MainWindow.Begin_Click(System.Object,System.Windows.RoutedEventArgs)"
+        hash: "v1:3a9c0d27b1e4"
+      kind: "XAMLイベント"
+      certainty: "確実"
+  include:
+    - root: "app"
+      file: "src/FocusCoach.Core/ReturnPanel.cs"
+      kind: "型"
+      symbol: "T:FocusCoach.Core.ReturnPanel"
+      hash: "v1:77d2e0a9c351"
+  exclude:
+    - root: "app"
+      file: "src/FocusCoach.Core/Logging.cs"
+      kind: "型"
+      symbol: "T:FocusCoach.Core.Logging"
+doc:
+  state: "なし"
+relations:
+  - type: "読む"
+    to_data: { kind: "ファイル", name: "settings.json" }
+    certainty: "確認済み"
+    basis: "起動時に言語設定を読む（コードで確認）"
+    decided: { by: "sample-user", at: "2026-11-05T15:20:00+09:00" }
+created: { by: "sample-user", at: "2026-11-05T15:10:00+09:00" }
+history:
+  - { at: "2026-11-05T15:10:00+09:00", by: "sample-user", field: "status", from: null, to: "有効", cause: "手動" }

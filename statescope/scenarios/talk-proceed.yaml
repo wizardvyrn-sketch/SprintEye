@@ -1,0 +1,17 @@
+schema: 1
+title: a discussion without alternatives is concluded without a further answer and releases the item it blocked
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navDiscussions }, reach: { state: Discussions, within: 5s } }
+  - { on: app, do: { click: q2 }, reach: { state: TalkOpen, within: 3s } }
+  - note: releasing the blocked item is on by default
+    on: app
+    do: { click: hProceed }
+    reach: { state: TalkProceedForm, within: 3s }
+  - { on: app, do: { type: { proceedReason: "試し: 決めることが無い" } } }
+  - note: it leaves the open list, the header counts one open discussion less, the last notice is the release
+    on: app
+    do: { click: proceed }
+    reach: { state: TalkConcluded, within: 5s, expect: { toastOk.text: "止めていたアイテムの待ちを解除しました（1 件）" } }

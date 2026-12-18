@@ -1,0 +1,47 @@
+# FC_QA_sample.xlsx（架空の Q&A 管理表）の取り込み設定。台帳の profiles/ に置くか、--profile にこのファイルのパスを渡す。
+# 列は見出しの文字で指す。案の書き方はシートごと（枝番の行 / 同じ行の複数列）と、別シートの案を合わせて扱う（D-13）。
+format: 1
+encoding: "auto"
+sheets:
+  - name: "Q&A"
+    header_row: 3
+    columns:
+      no: "No"
+      asked_at: "日付"
+      asked_by: "質問者"
+      question: "質問"
+      answered_by: "回答者"
+      answer: "回答"
+      status: "状態"
+      refs: "関連ID"
+    alternatives:
+      style: "branch-rows"
+  - name: "Q&A_2610"
+    header_row: 2
+    columns:
+      no: "No"
+      asked_at: "質問日"
+      asked_by: "質問者"
+      question: "質問"
+      answered_by: "回答者"
+      answered_at: "回答日"
+      answer: "回答（決定内容）"
+      status: "状態"
+      refs: "関連ID"
+    alternatives:
+      style: "columns"
+      columns: { A: "案A", B: "案B", C: "案C" }
+alternatives_sheet:
+  name: "案"
+  columns:
+    sheet: "対象シート"
+    no: "No"
+    id: "案"
+    summary: "内容"
+    pros: "メリット"
+    cons: "デメリット"
+    proposed_by: "提案者"
+    proposed_at: "提示日"
+    outcome: "採否"
+status_map:
+  "回答済": "回答済み（決定不要）"

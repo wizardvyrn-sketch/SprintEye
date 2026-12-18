@@ -1,0 +1,10 @@
+{
+  "subject": "focuscoach",
+  "note": "R-13: FocusCoach の正解 4 件（cases.json と同じ）で、起点を手で選ばず、コミットメッセージから固定の規則で自動に取る（auto: subject）。手で選んだ起点との差が「起点の指定」の影響",
+  "cases": [
+    { "sha": "fc09", "version": "0.7A",  "auto": "subject" },
+    { "sha": "fc14", "version": "0.10A", "auto": "subject" },
+    { "sha": "fc15", "version": "0.11A", "auto": "subject" },
+    { "sha": "fc16", "version": "0.12A", "auto": "subject" }
+  ]
+}

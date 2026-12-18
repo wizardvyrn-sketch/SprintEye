@@ -1,0 +1,9 @@
+# 壊れた台帳（存在しない協議を指す）を check が見つけて終了コード 1 を返す。ログには件数だけが残る
+allow-violations
+fixture tests/scenarios/fixtures/broken-ref
+!check
+expect exit == 1
+expect check.E_REF == 1
+expect out ~= E_REF
+expect log.count ev=check.run == 1
+expect log.lacks 存在しない協議

@@ -1,0 +1,39 @@
+# 取り込みファイル: 検査・予行・取り込み・再取り込み・エラーのときは何も書かない。ログには件数とファイル名だけが残る
+fixture samples/ledger-focuscoach
+stage tests/scenarios/fixtures/import-ok.yml
+stage tests/scenarios/fixtures/import-bad.yml
+clock 2026-11-10T10:00:00+09:00
+as sample-user
+import import-ok.yml --dry-run
+expect exit == 0
+expect out ~= 取り込みの予行（何も書いていません）
+expect out ~= 機能: 新規 2
+expect out ~= F2611_003
+!import import-bad.yml --check
+expect exit == 1
+expect out ~= E_REF
+expect out ~= 取り込めません（何も書いていません）
+!import import-bad.yml
+expect exit == 1
+import import-ok.yml
+expect out ~= 取り込みました: 新規 機能 2・変更要求 1・アイテム 2・協議 1
+expect yaml.F2611_003.import_key == f-timer
+expect yaml.F2611_003.history.0.cause == 取り込み
+expect yaml.F2611_003.scope.include.0.file == src/Timer/
+expect yaml.C2611_002.status == 対応中
+expect yaml.C2611_002.items.0.function == F2611_003
+expect yaml.C2611_002.items.0.anchor.locator == TimerService.Start
+expect yaml.C2611_002.items.1.status == 実装済み
+expect yaml.Q2611_003.status == 未回答
+import import-ok.yml
+expect out ~= 取り込み済みで、新しく取り込むものはありません
+expect out ~= 機能: 新規 0
+expect log.count ev=import.package == 5
+check
+expect exit == 0
+sweep
+expect exit == 0
+prompt generate --save prompt-g.txt
+expect out ~= 指示を保存しました
+prompt check --out x.yml --save prompt-c.txt --viewpoint 帳票の影響も見る
+expect exit == 0

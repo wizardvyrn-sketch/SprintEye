@@ -1,0 +1,14 @@
+schema: 1
+title: two candidates selected together become one feature
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navFeatures }, reach: { state: Features, within: 5s } }
+  - { on: app, do: { click: ftPickA }, reach: { state: FeatPicked, within: 3s } }
+  - { on: app, do: { click: ftPickB }, reach: { state: FeatPickedTwo, within: 3s } }
+  - { on: app, do: { type: { ftName: "束ねた機能" } }, reach: { state: FeatPickedTwo, within: 3s, expect: { ftName.value: "束ねた機能" } } }
+  - note: one feature (header +1), two candidates confirmed
+    on: app
+    do: { click: ftAccept }
+    reach: { state: FeatBundled, within: 5s }

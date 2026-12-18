@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Core は OS 非依存（spec 07 §7.2）。UI・Windows API に依存しない。 -->
+  <PropertyGroup>
+    <RootNamespace>TraceLoop.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TraceLoop.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 別の Claude に渡す指示のひな形（docs/templates/）。配布物の中にも持ち、`trace prompt` で取り出す -->
+    <EmbeddedResource Include="../../docs/templates/*.md" LogicalName="templates/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="ExcelDataReader" />
+  </ItemGroup>
+</Project>

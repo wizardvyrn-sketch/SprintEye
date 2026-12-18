@@ -1,0 +1,10 @@
+format: "traceloop-import/1"
+root: "app"
+changes:
+  - key: "c-bad"
+    title: "存在しない機能を指す"
+    features: ["f-missing"]
+    items:
+      - key: "i-bad"
+        summary: "状態の語が使えない"
+        status: "確認済み"

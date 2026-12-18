@@ -1,0 +1,125 @@
+# CI（R-17、docs/spec/08-debug-logging.md §8.2）。公開側のリポジトリで動く（公開の手順: docs/publishing.md）。
+# portable: Windows に依存しない検査（Linux）。windows: 窓（WPF + WebView2）の自己検査。
+# 同じ手順を手元で流すのは scripts/ci-local.ps1。実際の runner で動くかは、非公開の新リポジトリへ push した結果で確かめる（docs/review/ci-2026-11-07.md）。
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install jsonschema pyyaml
+
+      - name: Ledger sample passes the schema
+        run: python prototype/ledger-schema-check/validate_ledger.py samples/ledger-focuscoach
+
+      - name: Product code tests (ledger Core + CLI, no window needed)
+        run: dotnet test src/TraceLoop.Tests -c Release --nologo
+
+      - name: Bridge contract tests (no window needed)
+        run: dotnet run -c Release --project prototype/bridge-core -- test
+
+      - name: Generated TypeScript types are up to date
+        run: |
+          dotnet run -c Release --project prototype/bridge-core -- gen-ts --out prototype/window-spike/ui/src/contract.generated.ts
+          git diff --exit-code -- prototype/window-spike/ui/src/contract.generated.ts
+
+      - name: UI client tests and type checks
+        working-directory: prototype/window-spike/ui
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+          npm run build
+
+      - name: Analyzer golden (small fictional C# sample)
+        run: |
+          dotnet build -c Release src/TraceLoop.Cli
+          python samples/csharp-mini/check.py --jsonschema
+
+      - name: Product UI - generated contract types are up to date
+        run: |
+          dotnet run -c Release --project src/TraceLoop.Cli -- gen-ts --out src/TraceLoop.App/ui/src/contract.generated.ts
+          git diff --exit-code -- src/TraceLoop.App/ui/src/contract.generated.ts
+
+      - name: Product UI - tests, type check and build
+        working-directory: src/TraceLoop.App/ui
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+          npm run build
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build the UI (the React page is served by the window)
+        working-directory: prototype/window-spike/ui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the window host
+        run: dotnet build -c Release prototype/window-spike
+
+      - name: Ledger write rules (journal, lock, CAS)
+        run: dotnet run -c Release --project prototype/ledger-write-spike -- ${{ runner.temp }}\ledger-write
+
+      - name: Product UI - build
+        working-directory: src/TraceLoop.App/ui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Product window (WPF + WebView2) - build and self-test
+        shell: pwsh
+        run: |
+          dotnet build -c Release src/TraceLoop.App
+          dotnet src/TraceLoop.App/bin/Release/net10.0-windows/TraceLoop.dll selftest --repo $env:GITHUB_WORKSPACE --timeout-ms 90000
+          $code = $LASTEXITCODE
+          if ($code -eq 3 -or $code -eq 4) { Write-Host "::warning::product window self-test skipped (exit $code)" }
+          elseif ($code -ne 0) { Write-Host "::error::product window self-test failed (exit $code)"; exit $code }
+
+      - name: Window self-test (WPF + WebView2)
+        shell: pwsh
+        run: |
+          $dll = 'prototype/window-spike/bin/Release/net10.0-windows/window-spike.dll'
+          foreach ($www in 'wwwroot', 'wwwroot-react') {
+            dotnet $dll selftest --www $www --timeout-ms 90000
+            $code = $LASTEXITCODE
+            # 3 = no interactive desktop, 4 = WebView2 Runtime missing. Report them instead of failing, so the CI result says what it could not check.
+            if ($code -eq 3 -or $code -eq 4) { Write-Host "::warning::window self-test skipped for $www (exit $code)"; continue }
+            if ($code -ne 0) { Write-Host "::error::window self-test failed for $www (exit $code)"; exit $code }
+          }

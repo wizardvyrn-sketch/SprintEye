@@ -1,0 +1,67 @@
+# 洗い出し → 振り分け → 附番の縦切り: 変更要求に実行を記録し、候補を対象・対象外・要調査に振り分け、対象に開発アイテムの ID を振る。ログに中身は出ない
+fixture samples/ledger-focuscoach
+source app samples/csharp-mini/v1
+as sample-user
+scan --reverse
+cr new "メモの検索を直す"
+expect out ~= C2611_002
+!impact keyword=memo --no-cochange --cr C2611_999 code=E_BAD_REQUEST
+expect err ~= 変更要求が台帳にありません
+impact keyword=memo --no-cochange --cr C2611_002
+expect out ~= 実行 1
+expect yaml.C2611_002.status == 洗い出し中
+expect yaml.C2611_002.starts.0.keyword == memo
+expect yaml.C2611_002.analysis_runs.0.run == 1
+expect yaml.C2611_002.analysis_runs.0.input.level == 良好
+expect yaml.C2611_002.analysis_runs.0.result.shown == 3
+expect yaml.C2611_002.analysis_runs.0.source.root == app
+expect yaml.C2611_002.analysis_runs.0.rules.profile == default/1
+expect yaml.C2611_002.history.1.field == status
+screen C2611_002
+expect out ~= 候補 3 件のうち決定済み 0 件・未決 3 件
+expect out ~= [未決]
+!screen C2611_002 --rank 1 --decision 対象外 code=E_BAD_REQUEST
+expect err ~= 理由を 1 行残して
+screen C2611_002 --rank 1 --decision 対象 --summary "検索の条件を直す"
+expect out ~= C2611_002-01
+expect yaml.C2611_002-01.status == 未着手
+expect yaml.C2611_002-01.kind == 変更箇所
+expect yaml.C2611_002-01.summary == 検索の条件を直す
+expect yaml.C2611_002-01.anchor.kind == 関数
+expect yaml.C2611_002.screening.0.decision == 対象
+expect yaml.C2611_002.screening.0.item == C2611_002-01
+screen C2611_002 --rank 2 --decision 対象外 --reason "表示だけで条件は変わらない"
+expect yaml.C2611_002.screening.1.decision == 対象外
+expect yaml.C2611_002.screening.1.reason == 表示だけで条件は変わらない
+screen C2611_002 --rank 3 --decision 要調査
+expect yaml.C2611_002.screening.2.decision == 要調査
+!screen C2611_002 --rank 1 --decision 対象外 --reason "やはり不要" code=E_BAD_REQUEST
+expect err ~= すでに C2611_002-01 として附番済み
+screen C2611_002 --rank 3 --decision 対象 --kind 影響確認
+expect out ~= 決め直し
+expect yaml.C2611_002.screening.2.item == C2611_002-02
+expect yaml.C2611_002-02.kind == 影響確認
+screen C2611_002
+expect out ~= 決定済み 3 件・未決 0 件
+expect out ~= [対象 C2611_002-01]
+# 0.81A: 取り消し（未決に戻す）。附番済みは戻せない、戻したら未決に
+!screen C2611_002 --rank 1 --undo code=E_BAD_REQUEST
+expect err ~= すでに C2611_002-01 として附番済み
+!screen C2611_002 --rank 2 --undo --decision 要調査 code=E_BAD_REQUEST
+screen C2611_002 --rank 2 --undo
+expect out ~= 1 件を未決に戻しました
+screen C2611_002
+expect out ~= 決定済み 2 件・未決 1 件
+# 0.81A [仮案-67]: 起点を指定した洗い出しは変更要求の起点を置き換え、黙らずに示す
+impact keyword=search --no-cochange --cr C2611_002
+expect out ~= 起点を置き換えました（前: キーワード memo → 今: キーワード search）
+expect yaml.C2611_002.starts.0.keyword == search
+expect yaml.C2611_002.analysis_runs.1.run == 2
+expect file.unchanged @app/src/MiniApp.Core/MemoService.cs == true
+expect log.count ev=ledger.op type=impact_run outcome=ok == 2
+expect log.count ev=ledger.op type=screen_undo outcome=ok == 1
+expect log.count ev=ledger.op type=screen outcome=ok == 4
+expect log.lacks 検索の条件
+expect log.lacks 表示だけで
+expect log.lacks MemoService
+expect check.violations == 0

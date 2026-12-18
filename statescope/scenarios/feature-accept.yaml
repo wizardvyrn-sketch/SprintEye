@@ -1,0 +1,25 @@
+schema: 1
+title: confirm one feature candidate; an empty name is refused; the header counts follow the write
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navFeatures }, reach: { state: Features, within: 5s } }
+  - note: selecting a candidate proposes its type name as the feature name
+    on: app
+    do: { click: ftPickA }
+    reach: { state: FeatPicked, within: 3s, expect: { ftName.value: "IMemoRepository" } }
+  - note: an empty name cannot be confirmed (the button is disabled)
+    on: app
+    do: { type: { ftName: "" } }
+    reach: { state: FeatPickedNoName, within: 3s }
+  - { on: app, do: { type: { ftName: "試しの機能" } }, reach: { state: FeatPicked, within: 3s, expect: { ftName.value: "試しの機能" } } }
+  - note: confirmed - the candidate leaves the list, the counts and the header follow, a success notice names it
+    on: app
+    do: { click: ftAccept }
+    reach: { state: FeatAccepted, within: 5s }
+  - { on: app, do: { click: navMap }, reach: { state: MapAfterAccept, within: 5s } }
+  - note: coming back reads the ledger again - the confirmation was written, not only shown
+    on: app
+    do: { click: navFeatures }
+    reach: { state: FeatAccepted, within: 5s }

@@ -1,0 +1,340 @@
+[
+  {
+    "name": "hello",
+    "script": [
+      {
+        "when": "send:1",
+        "emit": [
+          {
+            "id": "1",
+            "ok": true,
+            "result": {
+              "contract": "1.0",
+              "app": "test",
+              "ledgerSchema": "1",
+              "types": [
+                "big",
+                "boom",
+                "busy",
+                "commit",
+                "conflict",
+                "echo",
+                "fail",
+                "hang",
+                "huge",
+                "ping",
+                "read",
+                "selftest.report",
+                "slow",
+                "typed",
+                "write"
+              ],
+              "limits": {
+                "maxMessageBytes": 16777216,
+                "progressIntervalMs": 2000,
+                "queryDeadlineMs": 10000,
+                "commandDeadlineMs": 30000
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "typed-ok",
+    "script": [
+      {
+        "when": "send:1",
+        "emit": [
+          {
+            "id": "1",
+            "ok": true,
+            "result": {
+              "greeting": "hi A"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "typed-invalid",
+    "script": [
+      {
+        "when": "send:1",
+        "emit": [
+          {
+            "id": "1",
+            "ok": false,
+            "error": {
+              "code": "E_INVALID_PAYLOAD",
+              "message": "payload does not match the contract",
+              "retryable": false,
+              "details": {
+                "path": "$.extra"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "internal",
+    "script": [
+      {
+        "when": "send:1",
+        "emit": [
+          {
+            "id": "1",
+            "ok": false,
+            "error": {
+              "code": "E_INTERNAL",
+              "message": "internal error",
+              "retryable": false,
+              "details": {
+                "ref": "213175e5"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "ledger-busy",
+    "script": [
+      {
+        "when": "send:1",
+        "emit": [
+          {
+            "id": "1",
+            "ok": false,
+            "error": {
+              "code": "E_LEDGER_BUSY",
+              "message": "ledger is locked",
+              "retryable": true,
+              "details": {
+                "holder": {
+                  "host": "PC1",
+                  "sinceSec": 12
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "when": "send:2",
+        "emit": [
+          {
+            "id": "2",
+            "ok": false,
+            "error": {
+              "code": "E_LEDGER_BUSY",
+              "message": "ledger is locked",
+              "retryable": true,
+              "details": {
+                "holder": {
+                  "host": "PC1",
+                  "sinceSec": 12
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "when": "send:3",
+        "emit": [
+          {
+            "id": "3",
+            "ok": false,
+            "error": {
+              "code": "E_LEDGER_BUSY",
+              "message": "ledger is locked",
+              "retryable": true,
+              "details": {
+                "holder": {
+                  "host": "PC1",
+                  "sinceSec": 12
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "when": "send:4",
+        "emit": [
+          {
+            "id": "4",
+            "ok": false,
+            "error": {
+              "code": "E_LEDGER_BUSY",
+              "message": "ledger is locked",
+              "retryable": true,
+              "details": {
+                "holder": {
+                  "host": "PC1",
+                  "sinceSec": 12
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "conflict",
+    "script": [
+      {
+        "when": "send:1",
+        "emit": [
+          {
+            "id": "1",
+            "ok": false,
+            "error": {
+              "code": "E_CONFLICT",
+              "message": "changed since read",
+              "retryable": false,
+              "details": {
+                "changed": [
+                  "C2611_001",
+                  "F2611_002"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "job-cancel",
+    "script": [
+      {
+        "when": "send:1",
+        "emit": [
+          {
+            "type": "progress",
+            "id": "1",
+            "payload": {
+              "phase": "slow",
+              "done": 1,
+              "total": 100
+            }
+          },
+          {
+            "type": "progress",
+            "id": "1",
+            "payload": {
+              "phase": "slow",
+              "done": 2,
+              "total": 100
+            }
+          },
+          {
+            "type": "progress",
+            "id": "1",
+            "payload": {
+              "phase": "slow",
+              "done": 3,
+              "total": 100
+            }
+          },
+          {
+            "type": "progress",
+            "id": "1",
+            "payload": {
+              "phase": "slow",
+              "done": 4,
+              "total": 100
+            }
+          }
+        ]
+      },
+      {
+        "when": "send:2",
+        "emit": [
+          {
+            "type": "progress",
+            "id": "1",
+            "payload": {
+              "phase": "slow",
+              "done": 5,
+              "total": 100
+            }
+          },
+          {
+            "id": "2",
+            "ok": true,
+            "result": {
+              "cancelled": true,
+              "reason": null
+            }
+          },
+          {
+            "id": "1",
+            "ok": false,
+            "error": {
+              "code": "E_CANCELLED",
+              "message": "cancelled",
+              "retryable": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "commit-no-cancel",
+    "script": [
+      {
+        "when": "send:1",
+        "emit": []
+      },
+      {
+        "when": "send:2",
+        "emit": [
+          {
+            "id": "2",
+            "ok": true,
+            "result": {
+              "cancelled": false,
+              "reason": "committed"
+            }
+          },
+          {
+            "id": "1",
+            "ok": true,
+            "result": {
+              "written": 1
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "event",
+    "script": [
+      {
+        "when": "send:-",
+        "emit": [
+          {
+            "type": "event",
+            "name": "ledger.changed",
+            "payload": {
+              "ids": [
+                "F2611_001"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

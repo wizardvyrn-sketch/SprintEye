@@ -1,0 +1,9 @@
+# 入力が正しくない操作は、何も書かずに断られ、ログには失敗として残る
+fixture samples/ledger-focuscoach
+!cr new "起点が無い" from=F2611_099 code=E_BAD_REQUEST
+expect exit == 2
+!cr new "  " code=E_BAD_REQUEST
+expect file.unchanged seq.yml == true
+expect file.exists changes/C2611_002.yml == false
+expect log.count ev=ledger.op outcome=error == 1   # 起点が無い失敗だけが操作の失敗。題名が空の入力は操作の前に断られる
+expect check.violations == 0

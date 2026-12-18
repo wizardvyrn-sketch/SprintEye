@@ -1,0 +1,81 @@
+id: "C2611_001"
+title: "再開カードに中断の理由を表示する"
+background: "戻ったときに『なぜ止めたか』が分からず、再開に時間がかかるという声（架空）"
+status: "対応中"
+starts:
+  - { kind: "機能", feature: "F2611_001" }
+questions: ["Q2611_001", "Q2611_002"]
+external_refs: ["TICKET-42"]
+analysis_runs:
+  - run: 1
+    at: "2026-11-05T16:20:00+09:00"
+    by: "sample-user"
+    starts:
+      - { kind: "機能", feature: "F2611_001" }
+    source: { root: "app", vcs: "git", rev: "1a2b3c4", dirty: false, tree: "v1:0f3a9c51d2e8" }
+    analyzer: { id: "csharp-roslyn", version: "0.1.0", engine: "Roslyn 5.9.0" }
+    rules: { profile: "default/1", params: "v1:5a1c0e77b2d4" }
+    input: { level: "良好", calls: 4725, unresolved_calls: 7 }
+    result: { candidates: 53, shown: 53, digest: "v1:9be4417cd002" }
+screening:
+  - target: { feature: "F2611_001" }
+    run: 1
+    distance: 0
+    why: "起点そのもの"
+    decision: "対象"
+    item: "C2611_001-01"
+    decided: { by: "sample-user", at: "2026-11-05T16:30:00+09:00" }
+  - target: { feature: "F2611_002" }
+    run: 1
+    distance: 1
+    why: "同じ実行状態（WorkState）を更新する"
+    decision: "対象外"
+    reason: "中断理由は中断時に記録するだけで、サブタスクを進める処理は変えない"
+    decided: { by: "sample-user", at: "2026-11-05T16:32:00+09:00" }
+  - target: { test: "T2611_002" }
+    run: 1
+    distance: 1
+    why: "再開カードの表示内容を確かめる検査事項"
+    decision: "対象"
+    item: "C2611_001-03"
+    decided: { by: "sample-user", at: "2026-11-05T16:33:00+09:00" }
+items:
+  - id: "C2611_001-01"
+    kind: "変更箇所"
+    summary: "ReturnPanel に中断理由を持たせる"
+    function: "F2611_001"
+    anchor:
+      root: "app"
+      file: "src/FocusCoach.Core/ReturnPanel.cs"
+      kind: "型"
+      symbol: "T:FocusCoach.Core.ReturnPanel"
+      hash: "v1:77d2e0a9c351"
+    status: "実装済み"
+    decided_by: "Q2611_001-B"
+    evidence:
+      - { kind: "コミット", root: "app", rev: "1a2b3c4", at: "2026-11-05T17:10:00+09:00" }
+    created: { by: "sample-user", at: "2026-11-05T16:30:00+09:00" }
+    history:
+      - { at: "2026-11-05T16:30:00+09:00", by: "sample-user", field: "status", from: null, to: "未着手", cause: "手動" }
+      - { at: "2026-11-05T17:10:00+09:00", by: "sample-user", field: "status", from: "未着手", to: "実装済み", cause: "コミット", ref: "1a2b3c4" }
+  - id: "C2611_001-02"
+    kind: "変更箇所"
+    summary: "理由の入力欄を『一時停止』の操作に足す"
+    function: "F2611_001"
+    status: "協議待ち"
+    waiting_for: ["Q2611_002"]
+    created: { by: "sample-user", at: "2026-11-05T16:31:00+09:00" }
+    history:
+      - { at: "2026-11-05T16:31:00+09:00", by: "sample-user", field: "status", from: null, to: "未着手", cause: "手動" }
+      - { at: "2026-11-05T16:45:00+09:00", by: "sample-user", field: "status", from: "未着手", to: "協議待ち", cause: "手動", reason: "入力を必須にするかが未決（Q2611_002）" }
+  - id: "C2611_001-03"
+    kind: "影響確認"
+    summary: "言語切り替えで理由の文言が追従するか確かめる"
+    function: "F2611_001"
+    test: "T2611_002"
+    status: "未着手"
+    created: { by: "sample-user", at: "2026-11-05T16:33:00+09:00" }
+created: { by: "sample-user", at: "2026-11-05T16:00:00+09:00" }
+history:
+  - { at: "2026-11-05T16:00:00+09:00", by: "sample-user", field: "status", from: null, to: "起票", cause: "手動" }
+  - { at: "2026-11-05T16:40:00+09:00", by: "sample-user", field: "status", from: "起票", to: "対応中", cause: "手動" }

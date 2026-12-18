@@ -1,0 +1,26 @@
+{
+  "name": "window-spike-ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test test/client.test.ts test/transport.test.ts",
+    "typecheck": "tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --allowImportingTsExtensions --lib es2023,dom src/client.ts src/transport.ts src/dev.ts test/types.check.ts"
+  },
+  "dependencies": {
+    "cytoscape": "3.33.1",
+    "cytoscape-elk": "2.3.0",
+    "elkjs": "0.10.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/cytoscape": "3.21.9",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "5.2.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.7"
+  }
+}

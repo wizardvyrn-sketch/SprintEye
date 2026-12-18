@@ -1,0 +1,19 @@
+# 洗い出し: 逆解析の結果から、起点の語で候補を順位づけて出す。元のソースは書き換えない。ログに関数名・語は出ない
+fixture samples/ledger-focuscoach
+source app samples/csharp-mini/v1
+!impact keyword=memo code=E_NOT_FOUND
+expect exit == 1
+expect err ~= 解析結果がありません
+scan --reverse
+impact keyword=memo --no-cochange --explain
+expect out ~= 洗い出し root app: 関数 15 件
+expect out ~= 予算 3 件
+expect out ~= MemoService.Search
+expect out ~= 名前に起点の語
+!impact code=E_BAD_REQUEST
+expect exit == 2
+expect file.unchanged @app/src/MiniApp.Core/MemoService.cs == true
+expect log.count ev=impact.done == 2
+expect log.lacks MemoService
+expect log.lacks memo
+expect check.violations == 0

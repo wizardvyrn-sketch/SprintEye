@@ -1,0 +1,12 @@
+schema: 1
+title: switch to English and back; the ids (and so the steps) do not depend on the language
+# demo opens a throw-away WebView2 profile (0.66A), so the language chosen here is not kept:
+# the next scenario starts in the OS language again (every other scenario expects Japanese).
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: langEn }, reach: { state: MapEnglish, within: 3s } }
+  - { on: app, do: { click: navFeatures }, reach: { state: FeaturesEnglish, within: 5s } }
+  - { on: app, do: { click: langJa }, reach: { state: Features, within: 3s } }
+  - { on: app, do: { click: langEn }, reach: { state: FeaturesEnglish, within: 3s } }

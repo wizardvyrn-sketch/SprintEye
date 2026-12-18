@@ -1,0 +1,10 @@
+{
+  "subject": "focuscoach",
+  "note": "正解の機能拡張 4 件（docs/review/ground-truth-selection-2026-11-06.md）。親は <sha>^。starts は起点のキーワード（関数名に合うもの）。FocusCoach の関数名は入れない",
+  "cases": [
+    { "sha": "fc09", "version": "0.7A",  "starts": "Resume,Note" },
+    { "sha": "fc14", "version": "0.10A", "starts": "StartMode,Category,Template" },
+    { "sha": "fc15", "version": "0.11A", "starts": "Compact,Hud,Minimize" },
+    { "sha": "fc16", "version": "0.12A", "starts": "Interrupt,Suspend" }
+  ]
+}

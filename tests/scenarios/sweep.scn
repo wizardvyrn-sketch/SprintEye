@@ -1,0 +1,25 @@
+# 台帳全体の点検（trace sweep）: 検査・索引・記録どうしの食い違いと放置の指摘。何も書かず、ログには種類ごとの件数だけ（中身は出ない）
+fixture samples/ledger-focuscoach
+stage samples/qa/FC_QA_sample.xlsx
+stage samples/qa/fc-qa.profile.yml
+as sample-user
+qa import FC_QA_sample.xlsx --profile fc-qa.profile.yml
+sweep
+expect out ~= ① 検査: エラー 0
+expect out ~= ③ 点検: 10 件
+expect out ~= 同じ機能の協議が決まった後も、確認されていない未決（2 件）
+expect out ~= 親が結論済みなのに、派生した質問が未決（2 件）
+expect out ~= 親 Q2611_001 は「決定」ですが、派生した質問 Q2611_002 が未決です
+expect out ~= 長く未決の協議（1 件）
+expect out ~= 機能・親・変更要求のどれにも結び付かない未決（5 件）
+sweep --min warning
+expect out ~= ③ 点検: 10 件（警告 0・情報 10）
+qa proceed Q2611_002 --reason "親の結論で足りる"
+sweep
+expect out ~= ③ 点検: 7 件
+!sweep --min bogus code=E_BAD_REQUEST
+expect err ~= --min
+expect log.count ev=sweep.run == 3
+expect log.lacks 親の結論で足りる
+expect log.lacks 中断理由
+expect check.violations == 0

@@ -1,0 +1,634 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/traceloop/ledger.schema.json",
+  "title": "TraceLoop 台帳スキーマ（spec 03 §3.6 の機械可読版）",
+  "description": "台帳フォルダの YAML を検査するための JSON Schema。ファイルごとに $defs の該当する定義を使う（ledger.yml → ledgerConfig、features/*.yml → feature、tests/*.yml → testItem、changes/*.yml → changeRequest、discussions/*.yml → discussion、seq.yml → seq、local.yml → localConfig）。[仮案-06] 製品の検査は Core の型付きモデル + 手書きの規則（[仮案-14]）。このスキーマは仕様の機械可読版・エディタ補完・適合テスト用。",
+  "$defs": {
+    "idF": { "type": "string", "pattern": "^F\\d{4}_(\\d{3,}|t[0-9a-z]{3,})$" },
+    "idT": { "type": "string", "pattern": "^T\\d{4}_(\\d{3,}|t[0-9a-z]{3,})$" },
+    "idC": { "type": "string", "pattern": "^C\\d{4}_(\\d{3,}|t[0-9a-z]{3,})$" },
+    "idQ": { "type": "string", "pattern": "^Q\\d{4}_(\\d{3,}|t[0-9a-z]{3,})$" },
+    "idItem": { "type": "string", "pattern": "^C\\d{4}_(\\d{3,}|t[0-9a-z]{3,})-\\d{2,}$" },
+    "idAlt": { "type": "string", "pattern": "^Q\\d{4}_(\\d{3,}|t[0-9a-z]{3,})-[A-Z]{1,2}$" },
+    "anyId": {
+      "type": "string",
+      "pattern": "^[A-Z]\\d{4}_(\\d{3,}|t[0-9a-z]{3,})(-(\\d{2,}|[A-Z]{1,2}))?$",
+      "description": "F・T・C・Q の ID、開発アイテム、案のどれか。接頭辞は設定で足せるため先頭は英大文字 1 文字"
+    },
+    "text": { "type": "string", "minLength": 1 },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "timestamp": { "type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}([+-]\\d{2}:\\d{2}|Z)$" },
+    "when": { "anyOf": [ { "$ref": "#/$defs/date" }, { "$ref": "#/$defs/timestamp" } ] },
+    "stamp": {
+      "type": "object",
+      "description": "誰がいつ",
+      "required": ["by", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "by": { "$ref": "#/$defs/text" },
+        "at": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "certainty": {
+      "enum": ["確実", "推定", "確認済み", "手動", "却下"],
+      "description": "確実=静的に追えた / 推定=追えない / 確認済み=人が推定を確かめた / 手動=人が足した / 却下=人が推定を否定した"
+    },
+    "anchor": {
+      "type": "object",
+      "description": "外付けの印（spec 03 §3.4）。root 名 + 相対パス + 記号名 + 内容のハッシュ",
+      "required": ["root", "file"],
+      "additionalProperties": false,
+      "properties": {
+        "root": { "$ref": "#/$defs/text" },
+        "file": { "$ref": "#/$defs/text", "description": "root からの相対パス。区切りは /" },
+        "kind": { "enum": ["関数", "型", "ファイル", "XAML要素", "設定キー", "その他"] },
+        "symbol": { "$ref": "#/$defs/text", "description": "言語ごとの安定した名前。C# は Roslyn のドキュメントコメント ID（例 M:Ns.Type.Method(System.Int32)）[仮案-07]" },
+        "hash": { "type": "string", "pattern": "^v\\d+:[0-9a-f]{12,64}$", "description": "方式の版 + ':' + 16 進。方式は U-03-3 [仮案-08]" },
+        "rev": { "$ref": "#/$defs/text", "description": "hash を取った時点の構成管理のリビジョン（Git のコミット）。追跡で、前回のスキャンの控えが無いときに、この版のソースを取り出して照合の相手にする（spec 03 §3.6.14）" },
+        "locator": { "$ref": "#/$defs/text", "description": "記号の中の位置を人が読める形で（分岐条件など）。照合には使わない" }
+      }
+    },
+    "documentRef": {
+      "type": "object",
+      "required": ["root", "file"],
+      "additionalProperties": false,
+      "properties": {
+        "root": { "$ref": "#/$defs/text" },
+        "file": { "$ref": "#/$defs/text" },
+        "section": { "$ref": "#/$defs/text" }
+      }
+    },
+    "historyEntry": {
+      "type": "object",
+      "description": "状態・採否・紐づけの確定の変更ごとに 1 件。追記のみ",
+      "required": ["at", "by", "field", "to", "cause"],
+      "additionalProperties": false,
+      "properties": {
+        "at": { "$ref": "#/$defs/timestamp" },
+        "by": { "$ref": "#/$defs/text" },
+        "field": { "$ref": "#/$defs/text", "description": "変更した項目（status、decided_by、anchor、answer、deferred など）" },
+        "from": { "type": ["string", "null"] },
+        "to": { "type": ["string", "null"] },
+        "cause": { "enum": ["手動", "コミット", "テスト結果", "取り込み", "スキャン", "共有反映"] },
+        "ref": { "$ref": "#/$defs/text", "description": "原因の識別子（コミット ID、テスト実行 ID など。中身は書かない）" },
+        "reason": { "$ref": "#/$defs/text" }
+      }
+    },
+    "history": { "type": "array", "items": { "$ref": "#/$defs/historyEntry" } },
+    "relation": {
+      "type": "object",
+      "description": "人が確定・追加した機能間のつながり。解析で得たままの辺は SQLite にだけ置く",
+      "required": ["type", "certainty"],
+      "additionalProperties": false,
+      "oneOf": [
+        { "required": ["to"] },
+        { "required": ["to_data"] }
+      ],
+      "properties": {
+        "type": { "enum": ["呼び出し", "データ共有", "読む", "書く", "関連"] },
+        "to": { "$ref": "#/$defs/anyId" },
+        "to_data": {
+          "type": "object",
+          "required": ["kind", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["共有変数", "DBの表", "設定キー", "ファイル", "通信", "その他"] },
+            "name": { "$ref": "#/$defs/text" }
+          }
+        },
+        "certainty": { "$ref": "#/$defs/certainty" },
+        "basis": { "$ref": "#/$defs/text", "description": "根拠（なぜつながると判断したか）" },
+        "decided": { "$ref": "#/$defs/stamp" }
+      }
+    },
+    "relations": { "type": "array", "items": { "$ref": "#/$defs/relation" } },
+
+    "feature": {
+      "type": "object",
+      "description": "機能 F（features/F2611_001.yml）",
+      "required": ["id", "name", "status", "created"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/idF" },
+        "former_ids": { "type": "array", "items": { "$ref": "#/$defs/idF" }, "description": "仮 ID など、かつて使った ID" },
+        "name": { "$ref": "#/$defs/text" },
+        "summary": { "type": "string" },
+        "status": { "enum": ["有効", "廃止", "統合済み"] },
+        "merged_into": { "$ref": "#/$defs/idF" },
+        "retired_reason": { "$ref": "#/$defs/text" },
+        "origin": {
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["逆解析", "文書", "手動"] },
+            "run": { "$ref": "#/$defs/date", "description": "逆解析した日" },
+            "note": { "type": "string" }
+          }
+        },
+        "scope": {
+          "type": "object",
+          "description": "機能の境界。入口と、人が足した・外した関数。届く範囲は解析が規則（U-04-3）で計算する",
+          "additionalProperties": false,
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["anchor", "kind"],
+                "additionalProperties": false,
+                "properties": {
+                  "anchor": { "$ref": "#/$defs/anchor" },
+                  "kind": { "enum": ["XAMLイベント", "イベント購読", "コマンド", "API", "周期処理", "通信受信", "main", "その他"] },
+                  "certainty": { "$ref": "#/$defs/certainty" }
+                }
+              }
+            },
+            "include": { "type": "array", "items": { "$ref": "#/$defs/anchor" } },
+            "exclude": { "type": "array", "items": { "$ref": "#/$defs/anchor" } }
+          }
+        },
+        "doc": {
+          "type": "object",
+          "required": ["state"],
+          "additionalProperties": false,
+          "properties": {
+            "state": { "enum": ["あり", "なし", "食い違いの疑い", "未確認"] },
+            "refs": { "type": "array", "items": { "$ref": "#/$defs/documentRef" } }
+          }
+        },
+        "relations": { "$ref": "#/$defs/relations" },
+        "notes": { "type": "string" },
+        "import_key": { "type": "string", "description": "取り込みファイル（trace import）での名前。再取り込みで重複させないための印" },
+        "created": { "$ref": "#/$defs/stamp" },
+        "updated": { "$ref": "#/$defs/stamp" },
+        "history": { "$ref": "#/$defs/history" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "統合済み" } }, "required": ["status"] }, "then": { "required": ["merged_into"] } },
+        { "if": { "properties": { "status": { "const": "廃止" } }, "required": ["status"] }, "then": { "required": ["retired_reason"] } }
+      ]
+    },
+
+    "testItem": {
+      "type": "object",
+      "description": "検査事項 T（tests/T2611_001.yml）。粒度は U-04-1",
+      "required": ["id", "feature", "aspect", "statement", "status", "created"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/idT" },
+        "former_ids": { "type": "array", "items": { "$ref": "#/$defs/idT" } },
+        "feature": { "$ref": "#/$defs/idF" },
+        "aspect": { "enum": ["分岐", "境界", "異常", "状態", "設定", "外部入出力"] },
+        "statement": { "$ref": "#/$defs/text", "description": "何を確かめるか（1 行）" },
+        "basis": { "$ref": "#/$defs/anchor", "description": "根拠になった実装の箇所" },
+        "status": { "enum": ["有効", "廃止", "統合済み"] },
+        "merged_into": { "$ref": "#/$defs/idT" },
+        "retired_reason": { "$ref": "#/$defs/text" },
+        "existing_tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["anchor", "certainty"],
+            "additionalProperties": false,
+            "properties": {
+              "anchor": { "$ref": "#/$defs/anchor" },
+              "certainty": { "$ref": "#/$defs/certainty" },
+              "matched_by": { "enum": ["属性", "名前", "手動"] }
+            }
+          }
+        },
+        "verifications": {
+          "type": "array",
+          "description": "人による実機・レビュー確認。自動のテスト結果は SQLite（U-03-5）",
+          "items": {
+            "type": "object",
+            "required": ["by", "at", "method", "result"],
+            "additionalProperties": false,
+            "properties": {
+              "by": { "$ref": "#/$defs/text" },
+              "at": { "$ref": "#/$defs/timestamp" },
+              "method": { "enum": ["実機", "レビュー", "その他", "整理"] },
+              "result": { "enum": ["合格", "不合格"] },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "notes": { "type": "string" },
+        "import_key": { "type": "string", "description": "取り込みファイル（trace import）での名前。再取り込みで重複させないための印" },
+        "created": { "$ref": "#/$defs/stamp" },
+        "updated": { "$ref": "#/$defs/stamp" },
+        "history": { "$ref": "#/$defs/history" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "統合済み" } }, "required": ["status"] }, "then": { "required": ["merged_into"] } },
+        { "if": { "properties": { "status": { "const": "廃止" } }, "required": ["status"] }, "then": { "required": ["retired_reason"] } }
+      ]
+    },
+
+    "developmentItem": {
+      "type": "object",
+      "description": "開発アイテム（変更要求 C の子。ID は C2611_004-01）",
+      "required": ["id", "kind", "summary", "status", "created"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/idItem" },
+        "notes": { "type": "string" },
+        "import_key": { "type": "string", "description": "取り込みファイル（trace import）での名前。再取り込みで重複させないための印" },
+        "kind": { "enum": ["変更箇所", "影響確認", "追加テスト", "文書更新"] },
+        "summary": { "$ref": "#/$defs/text" },
+        "function": { "anyOf": [ { "$ref": "#/$defs/idF" }, { "type": "null" } ], "description": "対象の機能。新規の機能で未附番なら null" },
+        "anchor": { "$ref": "#/$defs/anchor" },
+        "test": { "$ref": "#/$defs/idT", "description": "追加テスト・影響確認で対応する検査事項" },
+        "document": { "$ref": "#/$defs/documentRef" },
+        "status": { "enum": ["未着手", "協議待ち", "実装済み", "テスト済み", "確認済み", "対象外"], "description": "「要確認」は状態ではなく、照合のたびに計算して出すしるし（spec 03 §3.5）。YAML には書かない" },
+        "waiting_for": { "type": "array", "items": { "$ref": "#/$defs/idQ" }, "description": "この項目を止めている協議事項" },
+        "decided_by": { "$ref": "#/$defs/idAlt", "description": "採用した案" },
+        "reason": { "$ref": "#/$defs/text", "description": "対象外にした理由" },
+        "evidence": {
+          "type": "array",
+          "description": "状態を進めた根拠（識別子だけ。中身は書かない）",
+          "items": {
+            "type": "object",
+            "required": ["kind", "at"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "enum": ["コミット", "テスト結果", "手動"] },
+              "root": { "$ref": "#/$defs/text" },
+              "rev": { "$ref": "#/$defs/text" },
+              "ref": { "$ref": "#/$defs/text" },
+              "at": { "$ref": "#/$defs/timestamp" }
+            }
+          }
+        },
+        "verified": {
+          "type": "object",
+          "required": ["by", "at", "method"],
+          "additionalProperties": false,
+          "properties": {
+            "by": { "$ref": "#/$defs/text" },
+            "at": { "$ref": "#/$defs/timestamp" },
+            "method": { "enum": ["実機", "レビュー", "その他", "整理"] },
+            "note": { "type": "string" }
+          }
+        },
+        "created": { "$ref": "#/$defs/stamp" },
+        "updated": { "$ref": "#/$defs/stamp" },
+        "history": { "$ref": "#/$defs/history" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "対象外" } }, "required": ["status"] }, "then": { "required": ["reason"] } },
+        { "if": { "properties": { "status": { "const": "確認済み" } }, "required": ["status"] }, "then": { "required": ["verified"] } }
+      ]
+    },
+
+    "analysisRun": {
+      "type": "object",
+      "description": "洗い出しの 1 回の実行の記録 [仮案-25]。候補の一覧そのものは SQLite（作り直せる控え）で、YAML には再現と説明に要る最小の見出しだけを残す",
+      "required": ["run", "at", "by", "source", "analyzer", "rules", "input", "result"],
+      "additionalProperties": false,
+      "properties": {
+        "run": { "type": "integer", "minimum": 1, "description": "変更要求の中の連番。再実行で増える。振り分けの run が参照する" },
+        "at": { "$ref": "#/$defs/timestamp" },
+        "by": { "$ref": "#/$defs/text" },
+        "starts": { "type": "array", "description": "この実行の起点の写し（変更要求の starts は後から変えられるため）", "items": { "type": "object", "additionalProperties": true } },
+        "source": {
+          "type": "object", "description": "解析したソースの版（analysis/1 の source）",
+          "required": ["root", "vcs", "tree"], "additionalProperties": false,
+          "properties": {
+            "root": { "$ref": "#/$defs/text" },
+            "vcs": { "enum": ["git", "svn", "none"] },
+            "rev": { "type": "string" },
+            "dirty": { "type": "boolean" },
+            "tree": { "type": "string", "pattern": "^v\\d+:[0-9a-f]{12,64}$" }
+          }
+        },
+        "analyzer": {
+          "type": "object", "description": "解析部品（analysis/1 の analyzer）",
+          "required": ["id", "version"], "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/text" }, "version": { "$ref": "#/$defs/text" }, "engine": { "type": "string" } }
+        },
+        "rules": {
+          "type": "object", "description": "順位づけの規則。実効の値そのものは SQLite の実行の記録に持ち、ここは版と値のハッシュ",
+          "required": ["profile", "params"], "additionalProperties": false,
+          "properties": {
+            "profile": { "$ref": "#/$defs/text", "description": "規則の組の名前と版（例 default/1）" },
+            "params": { "type": "string", "pattern": "^v\\d+:[0-9a-f]{12,64}$", "description": "実効の重み・予算・距離などのハッシュ（trace config で変えたら変わる）" }
+          }
+        },
+        "input": {
+          "type": "object", "description": "解析の入力の診断（analysis/1 の input の要約）",
+          "required": ["level", "unresolved_calls", "calls"], "additionalProperties": false,
+          "properties": {
+            "level": { "enum": ["良好", "低下", "不良"] },
+            "calls": { "type": "integer", "minimum": 0 },
+            "unresolved_calls": { "type": "integer", "minimum": 0 },
+            "missing": { "type": "array", "items": { "$ref": "#/$defs/text" }, "description": "再現できなかった入力（パッケージ名など。ソース・協議の内容は入れない）" }
+          }
+        },
+        "result": {
+          "type": "object", "description": "候補の件数と、並びの要約",
+          "required": ["candidates", "shown", "digest"], "additionalProperties": false,
+          "properties": {
+            "candidates": { "type": "integer", "minimum": 0, "description": "予算で切る前の候補の数" },
+            "shown": { "type": "integer", "minimum": 0, "description": "予算で切った後に振り分けに出した数" },
+            "digest": { "type": "string", "pattern": "^v\\d+:[0-9a-f]{12,64}$", "description": "出した候補の並び（記号 ID と順）のハッシュ。同じ入力で再実行して一致すれば再現できた" }
+          }
+        }
+      }
+    },
+    "screeningEntry": {
+      "type": "object",
+      "description": "洗い出しの振り分け結果。対象外・要調査も理由つきで残す（spec 04 §4.3）",
+      "required": ["target", "decision", "decided"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "object",
+          "description": "候補。feature / test / anchor / document のいずれか 1 つ",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "maxProperties": 1,
+          "properties": {
+            "feature": { "$ref": "#/$defs/idF" },
+            "test": { "$ref": "#/$defs/idT" },
+            "anchor": { "$ref": "#/$defs/anchor" },
+            "document": { "$ref": "#/$defs/documentRef" }
+          }
+        },
+        "run": { "type": "integer", "minimum": 1, "description": "この候補を出した洗い出しの実行（analysis_runs[].run）。人が足した候補は無し" },
+        "distance": { "type": "integer", "minimum": 0, "description": "起点からの距離" },
+        "why": { "$ref": "#/$defs/text", "description": "なぜ候補になったか（呼び出し元、同じデータを書く、など）" },
+        "decision": { "enum": ["対象", "対象外", "要調査"] },
+        "reason": { "$ref": "#/$defs/text" },
+        "item": { "$ref": "#/$defs/idItem", "description": "対象にして附番した開発アイテム" },
+        "decided": { "$ref": "#/$defs/stamp" }
+      },
+      "allOf": [
+        { "if": { "properties": { "decision": { "const": "対象外" } }, "required": ["decision"] }, "then": { "required": ["reason"] } },
+        { "if": { "properties": { "decision": { "const": "対象" } }, "required": ["decision"] }, "then": { "required": ["item"] } }
+      ]
+    },
+
+    "changeRequest": {
+      "type": "object",
+      "description": "変更要求 C（changes/C2611_004.yml）。開発アイテムと洗い出し結果を内包する",
+      "required": ["id", "title", "status", "created"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/idC" },
+        "former_ids": { "type": "array", "items": { "$ref": "#/$defs/idC" } },
+        "title": { "$ref": "#/$defs/text" },
+        "background": { "type": "string" },
+        "status": { "enum": ["起票", "洗い出し中", "対応中", "完了", "中止"] },
+        "starts": {
+          "type": "array",
+          "description": "洗い出しの起点",
+          "items": {
+            "type": "object",
+            "required": ["kind"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "enum": ["機能", "キーワード", "関数"] },
+              "feature": { "$ref": "#/$defs/idF" },
+              "keyword": { "$ref": "#/$defs/text" },
+              "anchor": { "$ref": "#/$defs/anchor" }
+            }
+          }
+        },
+        "questions": { "type": "array", "items": { "$ref": "#/$defs/idQ" }, "description": "関係する協議事項（C ↔ Q のつながりはここだけに持つ）" },
+        "external_refs": { "type": "array", "items": { "$ref": "#/$defs/text" }, "description": "チケット番号など、外部の管理番号" },
+        "analysis_runs": { "type": "array", "items": { "$ref": "#/$defs/analysisRun" }, "description": "洗い出しの実行の記録（どの版のソースを、どの解析部品・どの規則で解析したか。spec 03 §3.6.6、R-03）" },
+        "screening": { "type": "array", "items": { "$ref": "#/$defs/screeningEntry" } },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/developmentItem" } },
+        "closed": {
+          "type": "object",
+          "description": "完了または中止の記録",
+          "required": ["by", "at"],
+          "additionalProperties": false,
+          "properties": {
+            "by": { "$ref": "#/$defs/text" },
+            "at": { "$ref": "#/$defs/timestamp" },
+            "forced": { "type": "boolean", "description": "完了判定を満たさないまま閉じた" },
+            "reason": { "$ref": "#/$defs/text" }
+          }
+        },
+        "notes": { "type": "string" },
+        "import_key": { "type": "string", "description": "取り込みファイル（trace import）での名前。再取り込みで重複させないための印" },
+        "created": { "$ref": "#/$defs/stamp" },
+        "updated": { "$ref": "#/$defs/stamp" },
+        "history": { "$ref": "#/$defs/history" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "enum": ["完了", "中止"] } }, "required": ["status"] }, "then": { "required": ["closed"] } },
+        { "if": { "properties": { "status": { "const": "中止" } }, "required": ["status"] }, "then": { "properties": { "closed": { "required": ["reason"] } } } }
+      ]
+    },
+
+    "alternative": {
+      "type": "object",
+      "description": "案（協議事項 Q の子。ID は Q2611_031-A）",
+      "required": ["id", "summary"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/idAlt" },
+        "summary": { "$ref": "#/$defs/text" },
+        "pros": { "type": "string" },
+        "cons": { "type": "string" },
+        "proposed_by": { "$ref": "#/$defs/text" },
+        "proposed_at": { "$ref": "#/$defs/date" },
+        "outcome": { "enum": ["未決", "採用", "不採用"] },
+        "rejected_reason": { "$ref": "#/$defs/text" }
+      },
+      "allOf": [
+        { "if": { "properties": { "outcome": { "const": "不採用" } }, "required": ["outcome"] }, "then": { "required": ["rejected_reason"] } }
+      ]
+    },
+
+    "discussion": {
+      "type": "object",
+      "description": "協議事項 Q（discussions/Q2611_031.yml）。案を内包する",
+      "required": ["id", "title", "status", "created"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/idQ" },
+        "former_ids": { "type": "array", "items": { "$ref": "#/$defs/idQ" } },
+        "title": { "$ref": "#/$defs/text" },
+        "question": { "type": "string" },
+        "asked": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "by": { "$ref": "#/$defs/text" }, "at": { "$ref": "#/$defs/when" } }
+        },
+        "answer": { "type": "string" },
+        "answered": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "by": { "$ref": "#/$defs/text" }, "at": { "$ref": "#/$defs/when" } }
+        },
+        "status": { "enum": ["未回答", "案提示・決定待ち", "決定", "回答済み（決定不要）", "保留", "取り下げ"] },
+        "parent": { "$ref": "#/$defs/idQ", "description": "派生元の質問" },
+        "source": {
+          "type": "object",
+          "description": "出典（元の Excel・メモ）。ファイル名のみ。パスは持たない",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["Excel", "CSV", "メモ", "議事録", "手動"] },
+            "file": { "$ref": "#/$defs/text" },
+            "sheet": { "$ref": "#/$defs/text" },
+            "row": { "type": "integer", "minimum": 1 },
+            "no": { "$ref": "#/$defs/text", "description": "元の表の No（文字列。no: 31 のように書くと数値になる落とし穴を避ける）" },
+            "hash": { "type": "string", "pattern": "^v\\d+:[0-9a-f]{12,64}$", "description": "取り込んだ時点の質問・回答の内容のハッシュ。再取り込みで変わったら要確認" }
+          }
+        },
+        "alternatives": { "type": "array", "items": { "$ref": "#/$defs/alternative" } },
+        "decision": {
+          "type": "object",
+          "required": ["alternative", "by", "at"],
+          "additionalProperties": false,
+          "properties": {
+            "alternative": { "$ref": "#/$defs/idAlt" },
+            "by": { "$ref": "#/$defs/text" },
+            "at": { "$ref": "#/$defs/when" },
+            "note": { "type": "string" }
+          }
+        },
+        "deferred": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "until": { "$ref": "#/$defs/date" }, "reason": { "$ref": "#/$defs/text" } }
+        },
+        "withdrawn_reason": { "$ref": "#/$defs/text" },
+        "refs": {
+          "type": "array",
+          "description": "関係する機能・検査事項（Q → F / T のつながり。C は C.questions、開発アイテムは waiting_for / decided_by が持つ）",
+          "items": {
+            "type": "object",
+            "required": ["to", "certainty"],
+            "additionalProperties": false,
+            "properties": {
+              "to": { "anyOf": [ { "$ref": "#/$defs/idF" }, { "$ref": "#/$defs/idT" } ] },
+              "certainty": { "$ref": "#/$defs/certainty" },
+              "basis": { "enum": ["Excelの関連ID列", "本文中のID", "キーワード", "手動"] }
+            }
+          }
+        },
+        "related": {
+          "type": "array",
+          "description": "別の協議・機能との関連（人が確かめた結果）。付随解決は「回答済み」、重複は「取り下げ」にする操作と一緒に記録する。at より後に相手の決定が出たら、点検が確認し直しを促す（0.60A）",
+          "items": {
+            "type": "object",
+            "required": ["to", "kind", "by", "at"],
+            "additionalProperties": false,
+            "properties": {
+              "to": { "anyOf": [ { "$ref": "#/$defs/idQ" }, { "$ref": "#/$defs/idF" } ] },
+              "kind": { "enum": ["関連", "付随解決", "重複", "関係なし"] },
+              "by": { "$ref": "#/$defs/text" },
+              "at": { "$ref": "#/$defs/timestamp" },
+              "note": { "$ref": "#/$defs/text" }
+            }
+          }
+        },
+        "needs_review": {
+          "type": "object",
+          "description": "元の表で回答が書き換わった、など。人が確かめたら消す",
+          "required": ["reason", "at"],
+          "additionalProperties": false,
+          "properties": { "reason": { "$ref": "#/$defs/text" }, "at": { "$ref": "#/$defs/timestamp" } }
+        },
+        "notes": { "type": "string" },
+        "import_key": { "type": "string", "description": "取り込みファイル（trace import）での名前。再取り込みで重複させないための印" },
+        "created": { "$ref": "#/$defs/stamp" },
+        "updated": { "$ref": "#/$defs/stamp" },
+        "history": { "$ref": "#/$defs/history" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "決定" } }, "required": ["status"] }, "then": { "required": ["decision"] } },
+        { "if": { "properties": { "status": { "const": "取り下げ" } }, "required": ["status"] }, "then": { "required": ["withdrawn_reason"] } },
+        { "if": { "properties": { "status": { "const": "保留" } }, "required": ["status"] }, "then": { "required": ["deferred"] } }
+      ]
+    },
+
+    "ledgerConfig": {
+      "type": "object",
+      "description": "台帳の設定（ledger.yml）。共有してよい内容だけ。PC 固有のパスは local.yml",
+      "required": ["schema", "system", "roots"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": 1, "description": "台帳スキーマの版。上げるときは台帳全体を移行する" },
+        "system": { "$ref": "#/$defs/text" },
+        "mode": { "enum": ["単独", "共有"], "default": "単独" },
+        "roots": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name", "scm"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$" },
+              "scm": { "enum": ["git", "svn", "none"] },
+              "lang": { "type": "array", "items": { "enum": ["csharp", "java", "rust", "python", "ladder", "c", "cpp"] } },
+              "exclude": { "type": "array", "items": { "$ref": "#/$defs/text" }, "description": "解析から外す glob（bin/、obj/ など）" },
+              "path": { "$ref": "#/$defs/text", "description": "単独モードだけで許す。共有では local.yml に置く" }
+            }
+          }
+        },
+        "prefixes": {
+          "type": "object",
+          "description": "足した接頭辞（例 B: 不具合）。F・T・C・Q は固定",
+          "propertyNames": { "pattern": "^[ABDEG-PR-SU-Z]$" },
+          "additionalProperties": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+
+    "localConfig": {
+      "type": "object",
+      "description": "この PC だけの設定（local.yml。台帳フォルダの外または構成管理の対象外）",
+      "additionalProperties": false,
+      "properties": {
+        "user": { "type": "object", "required": ["name"], "additionalProperties": false, "properties": { "name": { "$ref": "#/$defs/text" } } },
+        "roots": { "type": "object", "description": "root 名 → この PC でのパス", "additionalProperties": { "$ref": "#/$defs/text" } },
+        "verify": {
+          "type": "object", "description": "0.67A（FN-14）: 動作確認の充分性の照合の、この PC での場所", "additionalProperties": false,
+          "properties": {
+            "statescope": {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "index": { "$ref": "#/$defs/text", "description": "StateScope の定義の索引（statescope export <defs> --index の JSON）" },
+                "runs": { "$ref": "#/$defs/text", "description": "StateScope の実行の記録のフォルダ（runs/）" },
+                "root": { "$ref": "#/$defs/text", "description": "照らす root の名前" },
+                "harness": { "type": "array", "items": { "$ref": "#/$defs/text" }, "description": "0.69A: 照合の対象のソースが試験する側の道具（StateScope 自身）のとき、道具のプロジェクトのフォルダ（root からの相対）" }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "seq": {
+      "type": "object",
+      "description": "採番記録（seq.yml）。接頭辞 × 年月ごとの最終通番。失っても各ファイルの最大値から作り直せる",
+      "required": ["counters"],
+      "additionalProperties": false,
+      "properties": {
+        "counters": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Z]$" },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": { "pattern": "^\\d{4}$" },
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "temp_ids": {
+          "type": "object",
+          "description": "共有モード: 仮 ID → 正式 ID。反映済みの記録",
+          "additionalProperties": { "$ref": "#/$defs/anyId" }
+        }
+      }
+    }
+  }
+}

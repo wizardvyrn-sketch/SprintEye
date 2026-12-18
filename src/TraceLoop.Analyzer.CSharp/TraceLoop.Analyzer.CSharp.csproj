@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- C# の解析部品（spec 02 §2.5。Roslyn）。csproj から入力を再現して Compilation を組み、analysis/1 を返す。Core のモデルにだけ依存する。 -->
+  <PropertyGroup>
+    <RootNamespace>TraceLoop.Analyzers.CSharp</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <ProjectReference Include="..\TraceLoop.Core\TraceLoop.Core.csproj" />
+  </ItemGroup>
+</Project>

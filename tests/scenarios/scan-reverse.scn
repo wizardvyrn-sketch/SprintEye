@@ -1,0 +1,16 @@
+# 逆解析: root のソースを解析して索引に保存する。同じソースの版なら飛ばし、ソースを変えると解析し直す。元のソースは書き換えない
+fixture samples/ledger-focuscoach
+source app samples/csharp-mini/v1
+scan --reverse
+expect out ~= 解析: 記号 15
+expect out ~= 入力の品質 良好
+expect sqlite.an_symbols.count == 15
+expect sqlite.an_state.count == 1
+expect log.count ev=scan.done skipped=false == 1
+expect log.lacks MemoService
+scan --reverse
+expect out ~= 前回と同じなので飛ばしました
+expect sqlite.an_symbols.count == 15
+expect log.count ev=scan.done skipped=true == 1
+expect file.unchanged @app/src/MiniApp.Core/MemoService.cs == true
+expect check.violations == 0

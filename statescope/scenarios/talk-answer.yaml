@@ -1,0 +1,11 @@
+schema: 1
+title: an empty answer cannot be recorded; recording an answer concludes a discussion without alternatives
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navDiscussions }, reach: { state: Discussions, within: 5s } }
+  - { on: app, do: { click: q2 }, reach: { state: TalkOpen, within: 3s } }
+  - { on: app, do: { click: hAnswer }, reach: { state: TalkAnswerEmpty, within: 3s } }
+  - { on: app, do: { type: { answerText: "試しの回答: 入力は任意にする" } }, reach: { state: TalkAnswerForm, within: 3s } }
+  - { on: app, do: { click: answer }, reach: { state: TalkConcluded, within: 5s } }

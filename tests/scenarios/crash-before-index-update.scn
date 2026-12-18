@@ -1,0 +1,13 @@
+# YAML を反映したあと、索引を更新する前に落ちても、YAML は全部反映済みで、次のスキャンが索引を追いつかせる
+fixture samples/ledger-focuscoach
+!scan
+inject crash_at=index
+!cr new "索引の前に落ちる"
+expect exit == -1
+expect file.exists changes/C2611_002.yml == true
+expect file.exists journal == true
+expect sqlite.entities.count == 12
+!scan
+expect sqlite.entities.count == 13
+expect log.count ev=ledger.stale == 1
+expect check.violations == 0

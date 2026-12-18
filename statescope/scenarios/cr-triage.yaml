@@ -1,0 +1,44 @@
+schema: 1
+title: the candidates of the latest impact run are triaged on the change-request screen (to investigate, out of scope with a reason, in scope = a numbered item)
+setup:
+  launch: [app]
+  # 0.83A: the demo ledger goes to a known folder so that the checks below can read it (StateScope 1.61A)
+  launchWith:
+    app: { args: 'demo --ledger-dir "${defs}/runs/demo-ledger"' }
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navChanges }, reach: { state: Changes, within: 5s } }
+  - note: demo recorded run 2 on C2611_001 (start word memo); nothing is decided in it yet
+    on: app
+    do: { click: crTabTriage }
+    reach: { state: CrTriage, within: 10s }
+  - { on: app, do: { click: triPick2 }, reach: { state: TriPickedOne, within: 3s } }
+  - { on: app, do: { click: triInvestigate }, reach: { state: TriPickedOne, within: 3s } }
+  - { on: app, do: { click: triApply }, reach: { state: TriInvestigated, within: 5s } }
+  - note: wait until the toast is gone. The agent keeps reading the old toast element while it is shown, and would miss the next one
+    on: app
+    reach: { state: TriInvestigatedQuiet, within: 8s }
+  - note: out of scope needs a reason; the apply button stays off while the reason is empty
+    on: app
+    do: { click: triPick3 }
+    reach: { state: TriPickedOne, within: 3s }
+  - { on: app, do: { click: triExcluded }, reach: { state: TriNeedsReason, within: 3s } }
+  - { on: app, do: { type: { triReason: "表示だけで条件は変わらない" } }, reach: { state: TriPickedOne, within: 3s } }
+  - { on: app, do: { click: triApply }, reach: { state: TriExcluded, within: 5s } }
+  - note: wait until the toast is gone. The agent keeps reading the old toast element while it is shown, and would miss the next one
+    on: app
+    reach: { state: TriExcludedQuiet, within: 8s }
+  - note: the decision buttons keep the last choice after apply (only the reason is cleared), so picking the next row asks for a reason again
+    on: app
+    do: { click: triPick1 }
+    reach: { state: TriNeedsReason, within: 3s }
+  - note: in scope numbers a development item inside the change request (-05) and the row can no longer be picked
+    on: app
+    do: { click: triTarget }
+    reach: { state: TriPickedOne, within: 3s }
+  - { on: app, do: { click: triApply }, reach: { state: TriTargeted, within: 5s } }
+  - { on: app, do: { click: crTabItems }, reach: { state: CrItemNumbered, within: 5s } }
+  - note: the numbered item is in the ledger file, not only on the screen (check script, StateScope 1.61A)
+    check: { command: item-numbered, pass: "true", within: 5s, env: { ITEM: C2611_001-05, DEMO_LEDGER: runs/demo-ledger } }
+  - note: the ledger the screen wrote still passes trace check (exit code 0)
+    check: { command: ledger-valid }

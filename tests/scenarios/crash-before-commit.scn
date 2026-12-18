@@ -1,0 +1,12 @@
+# 確定の前に落ちたときは、何も反映されず、復旧は記録を捨てるだけ。次の起票は 002 から始まる
+fixture samples/ledger-focuscoach
+inject crash_at=manifest
+!cr new "確定前に落ちる操作"
+expect exit == -1
+check
+expect log.count ev=ledger.recover action=discard == 1
+expect file.exists changes/C2611_002.yml == false
+expect file.unchanged seq.yml == true
+cr new "改めて起票する"
+expect yaml.C2611_002.status == 起票
+expect check.violations == 0

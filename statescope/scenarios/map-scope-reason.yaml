@@ -1,0 +1,7 @@
+schema: 1
+title: a feature whose implementation ring is a gap says why (sample F2611_002 has only an entry point that the analysed source does not contain)
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: attnF2 }, reach: { state: MapEntryReason, within: 5s } }

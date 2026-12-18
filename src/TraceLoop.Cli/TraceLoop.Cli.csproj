@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>trace</AssemblyName>
+    <RootNamespace>TraceLoop.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+    <ProjectReference Include="..\TraceLoop.Core\TraceLoop.Core.csproj" />
+    <ProjectReference Include="..\TraceLoop.Bridge\TraceLoop.Bridge.csproj" />
+    <ProjectReference Include="..\TraceLoop.Analyzer.CSharp\TraceLoop.Analyzer.CSharp.csproj" />
+  </ItemGroup>
+</Project>

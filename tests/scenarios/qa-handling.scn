@@ -1,0 +1,61 @@
+# 協議の扱い（0.57A）: 案の無い協議に回答を記録する・追加回答なしで進める・保留・取り下げ・案の追加ができ、結論が出たら止めていたアイテムの待ちを解除できる。ログに中身は出ない
+fixture samples/ledger-focuscoach
+stage samples/qa/FC_QA_sample.xlsx
+stage samples/qa/fc-qa.profile.yml
+as sample-user
+qa import FC_QA_sample.xlsx --profile fc-qa.profile.yml
+expect out ~= 協議事項 作成 51
+!qa proceed Q2611_003 code=E_BAD_REQUEST
+expect err ~= 案があります
+!qa defer Q2611_006 --reason " " code=E_BAD_REQUEST
+expect err ~= 保留の理由
+qa answer Q2611_006 "90 日で足りる" --by 利用者代表 --at 2026-11-10
+expect out ~= 回答を記録しました
+expect yaml.Q2611_006.status == 回答済み（決定不要）
+expect yaml.Q2611_006.answer == 90 日で足りる
+expect yaml.Q2611_006.answered.at == 2026-11-10
+qa defer Q2611_007 --reason "来月に決める" --until 2026-12-01
+expect yaml.Q2611_007.status == 保留
+expect yaml.Q2611_007.deferred.until == 2026-12-01
+qa alt-add Q2611_007 "上限は 10 件" --pros "分かりやすい" --cons "足りないかもしれない"
+expect out ~= 案を足しました: Q2611_007-A
+expect yaml.Q2611_007.status == 案提示・決定待ち
+expect yaml.Q2611_007.alternatives.0.id == Q2611_007-A
+qa decide Q2611_007 --alt A
+expect yaml.Q2611_007.status == 決定
+qa withdraw Q2611_008 --reason "仕様から外れた"
+expect yaml.Q2611_008.status == 取り下げ
+expect yaml.Q2611_008.withdrawn_reason == 仕様から外れた
+qa list --status 取り下げ
+expect out ~= 取り下げ（1 件）
+expect out ~= 取り下げの理由: 仕様から外れた
+!qa reopen Q2611_008 --reason " " code=E_BAD_REQUEST
+expect err ~= 再協議の理由
+!qa reopen Q2611_007 --reason "決定済み" code=E_BAD_REQUEST
+expect err ~= 再協議に戻せません
+qa reopen Q2611_008 --reason "やはり決める"
+expect out ~= 再協議に戻しました
+expect yaml.Q2611_008.status == 未回答
+qa list --status 取り下げ
+expect out ~= 取り下げ（0 件）
+!qa withdraw Q2611_007 --reason "決定済み" code=E_BAD_REQUEST
+expect err ~= すでに
+!qa release --q Q2611_002 code=E_BAD_REQUEST
+expect err ~= 解除できるアイテムがありません
+qa proceed Q2611_002 --reason "着手できる"
+expect out ~= 追加回答なしで進めます
+expect yaml.Q2611_002.status == 回答済み（決定不要）
+check
+expect out ~= 解除漏れ
+qa release --q Q2611_002
+expect out ~= 待ちを解除しました
+expect yaml.C2611_001.items.1.status == 未着手
+expect log.count ev=ledger.op type=qa_proceed outcome=ok == 1
+expect log.count ev=ledger.op type=qa_answer outcome=ok == 1
+expect log.lacks 90 日で足りる
+expect log.lacks 来月に決める
+expect log.lacks 仕様から外れた
+expect log.lacks 着手できる
+expect log.lacks やはり決める
+expect log.count ev=ledger.op type=qa_reopen outcome=ok == 1
+expect check.violations == 0

@@ -1,0 +1,50 @@
+# Q&A 表の取り込み: Excel（3 シート・案の書き方 3 通り）を協議事項 Q と案にし、再取り込みは変更なし、元の表の変更は要確認になり、紐づけ・決定ができる。元の表は書き換えず、ログに中身は出ない
+fixture samples/ledger-focuscoach
+stage samples/qa/FC_QA_sample.xlsx
+stage samples/qa/fc-qa.profile.yml
+as sample-user
+!qa import nofile.xlsx --profile fc-qa.profile.yml code=E_BAD_REQUEST
+expect err ~= ファイルがありません
+qa import FC_QA_sample.xlsx --profile fc-qa.profile.yml --dry-run
+expect out ~= 何も書いていません
+expect out ~= 作成 51（うち案 90）・更新 2
+expect file.exists changes/C2611_001.yml == true
+expect yaml.seq.counters.Q.2611 == 2
+qa import FC_QA_sample.xlsx --profile fc-qa.profile.yml
+expect out ~= 協議事項 作成 51（うち案 90）・更新 2・変更なし 0
+expect out ~= 状態「要確認」を割り当てられません
+expect out ~= 状態が読めません
+expect out ~= 警告 50
+expect yaml.seq.counters.Q.2611 == 53
+expect yaml.Q2611_003.status == 案提示・決定待ち
+expect yaml.Q2611_003.source.sheet == Q&A
+expect yaml.Q2611_003.alternatives.0.id == Q2611_003-A
+expect yaml.Q2611_001.needs_review.reason == 元の表の内容が変わりました
+expect yaml.Q2611_001.decision.alternative == Q2611_001-B
+expect yaml.Q2611_002.parent == Q2611_001
+qa import FC_QA_sample.xlsx --profile fc-qa.profile.yml
+expect out ~= 作成 0（うち案 0）・更新 0・変更なし 53
+qa list
+expect out ~= 協議事項 53 件
+expect out ~= 案提示・決定待ち（2 件）
+expect out ~= 止めているアイテム: C2611_001-02
+!qa decide Q2611_003 --alt Z code=E_BAD_REQUEST
+expect err ~= 案 Q2611_003-Z がありません
+qa decide Q2611_003 --alt B --by 利用者代表 --at 2026-11-09
+expect yaml.Q2611_003.status == 決定
+expect yaml.Q2611_003.decision.alternative == Q2611_003-B
+expect yaml.Q2611_003.alternatives.1.outcome == 採用
+cr new "しおりの自動作成"
+expect out ~= C2611_002
+qa link C2611_002 Q2611_003
+expect yaml.C2611_002.questions.0 == Q2611_003
+!qa link C2611_002 Q2611_003 code=E_BAD_REQUEST
+expect err ~= すでに
+expect file.unchanged FC_QA_sample.xlsx == true
+expect file.unchanged fc-qa.profile.yml == true
+expect log.count ev=import.qa outcome=ok == 3
+expect log.count ev=ledger.op type=qa_import outcome=ok == 2
+expect log.lacks 中断理由
+expect log.lacks しおり
+expect log.lacks 利用者代表
+expect check.violations == 0

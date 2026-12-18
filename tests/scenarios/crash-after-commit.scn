@@ -1,0 +1,15 @@
+# 確定したあと・反映する前に落ちても、次の check が復旧して全部反映される（ロールフォワード）
+fixture samples/ledger-focuscoach
+inject crash_at=committed
+!cr new "落ちる操作"
+expect exit == -1
+expect file.exists changes/C2611_002.yml == false
+expect file.exists journal == true
+check
+expect out ~= 復旧
+expect file.exists changes/C2611_002.yml == true
+expect yaml.C2611_002.status == 起票
+expect yaml.seq.counters.C.2611 == 2
+expect log.count ev=ledger.recover action=roll_forward == 1
+expect log.lacks 落ちる操作
+expect check.violations == 0

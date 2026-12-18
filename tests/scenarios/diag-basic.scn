@@ -1,0 +1,9 @@
+# 診断: 台帳・ロック・ログの状態を出す。root のパスが未設定なので NG（終了コード 1）。中身（題名など）は出さない
+fixture samples/ledger-focuscoach
+!diag
+expect exit == 1
+expect out ~= 診断
+expect out ~= root の到達性
+expect out ~= 空いている
+expect log.count ev=diag == 1
+expect check.violations == 0

@@ -1,0 +1,18 @@
+schema: 1
+title: on the triage tab a word is added to the recorded start and the run is repeated with it; the change request's starts are replaced (0.81A)
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navChanges }, reach: { state: Changes, within: 5s } }
+  - note: demo recorded run 2 on C2611_001 with the start word memo
+    on: app
+    do: { click: crTabTriage }
+    reach: { state: CrTriage, within: 10s }
+  - { on: app, do: { expand: startsToggle }, reach: { state: TriStartsOpen, within: 3s } }
+  - { on: app, do: { type: { startWord: "search" } }, reach: { state: TriWordTyped, within: 3s } }
+  - note: the chip shows how many functions the word hits, and the run button says it runs with the changed starts
+    on: app
+    do: { click: startAddWord }
+    reach: { state: TriStartAdded, within: 5s }
+  - { on: app, do: { click: impactRun }, reach: { state: TriRerun, within: 15s } }

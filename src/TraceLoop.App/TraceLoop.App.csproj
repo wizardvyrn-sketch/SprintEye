@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 画面の窓（WPF + WebView2）。React の画面は ui/ で作り（npm run build → ui/dist）、窓が仮想ホスト名で配信する（ポートは開かない。spec 02 §2.3.1）。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>TraceLoop</AssemblyName>
+    <RootNamespace>TraceLoop.App</RootNamespace>
+    <!-- コンソールに書けるよう Exe にする（自己検査の結果・診断を標準出力で受ける）。窓は WPF が出す -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WPF は既定の暗黙の using から System.IO を外すので足す -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="System.CommandLine" />
+    <ProjectReference Include="..\TraceLoop.Core\TraceLoop.Core.csproj" />
+    <ProjectReference Include="..\TraceLoop.Bridge\TraceLoop.Bridge.csproj" />
+    <ProjectReference Include="..\TraceLoop.Analyzer.CSharp\TraceLoop.Analyzer.CSharp.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 画面の成果物（ui/dist）を、実行ファイルの隣の wwwroot/ に置く -->
+    <Content Include="ui\dist\**" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Remove="ui\**" />
+    <None Remove="ui\**" />
+    <Content Remove="ui\node_modules\**" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,102 @@
+schema: 1
+terminal: app
+# TraceLoop 0.66A gives the elements an outside check needs an HTML id, which Chromium
+# exposes to UI Automation as the AutomationId (spec 05 §5.10). Keys below without
+# `id:` / `name:` are used as the AutomationId as they are. data-testid is NOT visible to UIA.
+# The WPF window title is always "TraceLoop": screens are told apart by the id of the
+# screen's own section. Ids do not change with the language.
+screens:
+  - { id: Overview,    title: "^TraceLoop$", exists: [overview] }
+  - { id: Features,    title: "^TraceLoop$", exists: [features] }
+  - { id: Discussions, title: "^TraceLoop$", exists: [discussions] }
+  - { id: Workflow,    title: "^TraceLoop$", exists: [workflow] }
+  - { id: Map,         title: "^TraceLoop$", exists: [map] }
+  - { id: Changes,     title: "^TraceLoop$", exists: [changes] }
+elements:
+  # shell
+  navStart:       { id: nav-workflow }
+  navMap:         { id: nav-map }
+  navOverview:    { id: nav-overview }
+  navFeatures:    { id: nav-features }
+  navDiscussions: { id: nav-discussions }
+  navChanges:     { id: nav-changes }
+  langJa:         { id: lang-ja }
+  langEn:         { id: lang-en }
+  hdr:            { id: project-counts }
+  toastOk:        { id: toast-ok }
+  toastError:     { id: toast-error }
+  # system map: the right panel (bubbles are one SVG picture for UIA, so features are reached from the overview's attention list)
+  attnF1:         { id: attn-F2611_001 }
+  attnF2:         { id: attn-F2611_002 }
+  panelFeature:   { id: panel-feature }
+  scopeNoteList:  { id: scope-note-list }
+  # header: analysed source of the sample ledger's root (the input-quality word is translated)
+  srcApp:         { id: source-app }
+  itemsOpen:      { id: items-open }
+  itemsDone:      { id: items-done }
+  itemsExcluded:  { id: items-excluded }
+  # overview
+  cardFeatures:   { id: card-features }
+  cardTalks:      { id: card-discussions }
+  goFeatures:     { id: go-features }
+  back:           { id: act-back }
+  # feature-candidate confirmation (candidate keys are the analysed type names of samples/csharp-mini)
+  ftCounts:       { id: cand-counts }
+  ftSelection:    { id: cand-selection }
+  ftPickA:        { id: "cand-T:MiniApp.Core.IMemoRepository" }
+  ftPickB:        { id: "cand-T:MiniApp.Core.InMemoryMemoRepository" }
+  ftName:         { id: fld-feature-name }
+  ftAccept:       { id: act-accept }
+  # open discussions: Q2611_002 comes from samples/ledger-focuscoach (fixed ID; imported ones are numbered by month)
+  dsTabOpen:      { id: tab-open }
+  q2:             { id: q-Q2611_002 }
+  dsDetail:       { id: qa-detail }
+  hProceed:       { id: handle-proceed }
+  hAnswer:        { id: handle-answer }
+  proceedReason:  { id: fld-proceed-reason }
+  proceed:        { id: act-proceed }
+  answerText:     { id: fld-answer-text }
+  answer:         { id: act-answer }
+  release:        { id: fld-release-handle }
+  # change requests (0.77A): C2611_001 of samples/ledger-focuscoach (items -01 implemented, -02 waiting, -03 not started; demo adds -04, not started)
+  crDetail:       { id: cr-detail }
+  crPicked:       { id: items-picked }
+  crPick3:        { id: chk-C2611_001-03 }
+  crPickOpen:     { id: act-items-pick-open }
+  crApply:        { id: act-item-apply }
+  crReason:       { id: fld-item-reason }
+  crSt3:          { id: st-C2611_001-03 }
+  # change requests (0.78A): the "close or cancel" tab
+  crTabClose:     { id: tab-cr-close }
+  crCheck:        { id: cr-close-check }
+  crCarryTo:      { id: fld-cr-carry-to }
+  crCarry:        { id: act-cr-carry }
+  crForce:        { id: act-cr-force }
+  crClosedState:  { id: cr-closed-state }
+  crReopen:       { id: act-cr-reopen }
+  # change requests (0.80A): the "triage" tab. demo records a second impact run on C2611_001 (start word memo, budget 3);
+  # run numbers and the numbered item (-05; demo adds -04) count inside the change request, so they do not depend on the month
+  crTabTriage:    { id: tab-cr-triage }
+  crTabItems:     { id: tab-cr-items }
+  triCounts:      { id: tri-counts }
+  triPicked:      { id: tri-picked }
+  triPick1:       { id: chk-tri-1 }
+  triPick2:       { id: chk-tri-2 }
+  triPick3:       { id: chk-tri-3 }
+  triSt1:         { id: tri-st-1 }
+  triSt2:         { id: tri-st-2 }
+  triSt3:         { id: tri-st-3 }
+  triTarget:      { id: act-tri-target }
+  triExcluded:    { id: act-tri-excluded }
+  triInvestigate: { id: act-tri-investigate }
+  triReason:      { id: fld-tri-reason }
+  triApply:       { id: act-tri-apply }
+  crSt5:          { id: st-C2611_001-05 }
+  # 0.81A: starts on the triage tab and undo
+  startsToggle:   { id: act-starts-toggle }
+  startWord:      { id: fld-start-word }
+  startAddWord:   { id: act-start-add-word }
+  start0:         { id: start-0 }
+  start1:         { id: start-1 }
+  impactRun:      { id: act-impact-run }
+  triUndo:        { id: act-tri-undo }

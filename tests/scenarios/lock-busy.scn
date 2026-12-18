@@ -1,0 +1,12 @@
+# 他の人が台帳を使用中のときは、待ってから「使用中」で断られ（何も書かない）、解放されれば通る
+fixture samples/ledger-focuscoach
+inject lock_holder=PC-ALICE
+!cr new "待たされる操作" code=E_LEDGER_BUSY
+expect exit == 3
+expect err ~= PC-ALICE
+expect log.count ev=ledger.lock outcome=busy == 1
+expect log.count ev=ledger.op outcome=error == 1
+expect file.exists changes/C2611_002.yml == false
+cr new "次は通る操作"
+expect yaml.C2611_002.status == 起票
+expect check.violations == 0

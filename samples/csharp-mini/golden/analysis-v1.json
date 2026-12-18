@@ -1,0 +1,471 @@
+{
+ "analyzer": {
+  "fingerprint": "tokenbag/1",
+  "id": "csharp-roslyn"
+ },
+ "branches": [
+  {
+   "kind": "if",
+   "locator": "if (args.Length >= 2 && args[0] == \"add\")",
+   "symbol": "M:MiniApp.Cli.Program.Main(System.String[])"
+  },
+  {
+   "kind": "if",
+   "locator": "if (args.Length >= 2 && args[0] == \"search\")",
+   "symbol": "M:MiniApp.Cli.Program.Main(System.String[])"
+  },
+  {
+   "kind": "if",
+   "locator": "if (m.Title.Contains(keyword) || m.Body.Contains(keyword))",
+   "symbol": "M:MiniApp.Core.MemoService.Search(System.String)"
+  },
+  {
+   "kind": "loop",
+   "locator": "foreach (var m in _repo.All())",
+   "symbol": "M:MiniApp.Core.MemoService.Search(System.String)"
+  },
+  {
+   "kind": "loop",
+   "locator": "foreach (var m in service.Search(args[1]))",
+   "symbol": "M:MiniApp.Cli.Program.Main(System.String[])"
+  },
+  {
+   "kind": "ternary",
+   "locator": "args.Length > 2 ?",
+   "symbol": "M:MiniApp.Cli.Program.Main(System.String[])"
+  }
+ ],
+ "calls": [
+  {
+   "certainty": "確実",
+   "count": 1,
+   "from": "M:MiniApp.Cli.Program.Main(System.String[])",
+   "to": "M:MiniApp.Cli.Program.OnChanged(System.Object,System.EventArgs)",
+   "via": "event"
+  },
+  {
+   "certainty": "確実",
+   "count": 1,
+   "from": "M:MiniApp.Cli.Program.Main(System.String[])",
+   "to": "M:MiniApp.Core.MemoService.#ctor(MiniApp.Core.IMemoRepository)",
+   "via": "direct"
+  },
+  {
+   "certainty": "確実",
+   "count": 1,
+   "from": "M:MiniApp.Cli.Program.Main(System.String[])",
+   "to": "M:MiniApp.Core.MemoService.Add(System.String,System.String)",
+   "via": "direct"
+  },
+  {
+   "certainty": "確実",
+   "count": 1,
+   "from": "M:MiniApp.Cli.Program.Main(System.String[])",
+   "to": "M:MiniApp.Core.MemoService.Format(MiniApp.Core.Memo)",
+   "via": "direct"
+  },
+  {
+   "certainty": "確実",
+   "count": 1,
+   "from": "M:MiniApp.Cli.Program.Main(System.String[])",
+   "to": "M:MiniApp.Core.MemoService.Search(System.String)",
+   "via": "direct"
+  },
+  {
+   "certainty": "確実",
+   "count": 1,
+   "from": "M:MiniApp.Cli.Program.Main(System.String[])",
+   "to": "M:MiniApp.Report.MemoReport.Summarize(MiniApp.Core.MemoService)",
+   "via": "direct"
+  },
+  {
+   "certainty": "確実",
+   "count": 1,
+   "from": "M:MiniApp.Core.MemoService.Add(System.String)",
+   "to": "M:MiniApp.Core.MemoService.Add(System.String,System.String)",
+   "via": "direct"
+  },
+  {
+   "certainty": "推定",
+   "count": 1,
+   "from": "M:MiniApp.Core.MemoService.Add(System.String,System.String)",
+   "to": "M:MiniApp.Core.IMemoRepository.Save(MiniApp.Core.Memo)",
+   "via": "dispatch"
+  },
+  {
+   "certainty": "確実",
+   "count": 1,
+   "from": "M:MiniApp.Core.MemoService.Add(System.String,System.String)",
+   "to": "M:MiniApp.Core.MemoService.Normalize(System.String)",
+   "via": "direct"
+  },
+  {
+   "certainty": "推定",
+   "count": 1,
+   "from": "M:MiniApp.Core.MemoService.Archive(MiniApp.Core.Memo)",
+   "to": "M:MiniApp.Core.IMemoRepository.Save(MiniApp.Core.Memo)",
+   "via": "dispatch"
+  },
+  {
+   "certainty": "推定",
+   "count": 1,
+   "from": "M:MiniApp.Core.MemoService.Count",
+   "to": "M:MiniApp.Core.IMemoRepository.All",
+   "via": "dispatch"
+  },
+  {
+   "certainty": "推定",
+   "count": 1,
+   "from": "M:MiniApp.Core.MemoService.Search(System.String)",
+   "to": "M:MiniApp.Core.IMemoRepository.All",
+   "via": "dispatch"
+  },
+  {
+   "certainty": "確実",
+   "count": 1,
+   "from": "M:MiniApp.Report.MemoReport.Summarize(MiniApp.Core.MemoService)",
+   "to": "M:MiniApp.Core.MemoService.Count",
+   "via": "direct"
+  }
+ ],
+ "data": [
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.InMemoryMemoRepository.All",
+   "target": "F:MiniApp.Core.InMemoryMemoRepository._items"
+  },
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.InMemoryMemoRepository.Save(MiniApp.Core.Memo)",
+   "target": "F:MiniApp.Core.InMemoryMemoRepository._items"
+  },
+  {
+   "access": "write",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.MemoService.#ctor(MiniApp.Core.IMemoRepository)",
+   "target": "F:MiniApp.Core.MemoService._repo"
+  },
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.MemoService.Add(System.String,System.String)",
+   "target": "F:MiniApp.Core.MemoService._repo"
+  },
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.MemoService.Archive(MiniApp.Core.Memo)",
+   "target": "F:MiniApp.Core.MemoService._repo"
+  },
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.MemoService.Count",
+   "target": "F:MiniApp.Core.MemoService._repo"
+  },
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.MemoService.Format(MiniApp.Core.Memo)",
+   "target": "P:MiniApp.Core.Memo.At"
+  },
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.MemoService.Format(MiniApp.Core.Memo)",
+   "target": "P:MiniApp.Core.Memo.Title"
+  },
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.MemoService.Search(System.String)",
+   "target": "F:MiniApp.Core.MemoService._repo"
+  },
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.MemoService.Search(System.String)",
+   "target": "P:MiniApp.Core.Memo.Body"
+  },
+  {
+   "access": "read",
+   "certainty": "確実",
+   "count": 1,
+   "symbol": "M:MiniApp.Core.MemoService.Search(System.String)",
+   "target": "P:MiniApp.Core.Memo.Title"
+  }
+ ],
+ "entries": [
+  {
+   "certainty": "確実",
+   "evidence": "static Main",
+   "kind": "main",
+   "symbol": "M:MiniApp.Cli.Program.Main(System.String[])"
+  }
+ ],
+ "input": {
+  "calls": 22,
+  "level": "良好",
+  "projects": [
+   {
+    "calls": 9,
+    "candidate_only": 0,
+    "errors": {},
+    "generated": "none",
+    "name": "MiniApp.Cli",
+    "notes": [],
+    "resolved": 9,
+    "source_files": 1,
+    "tfm": "net10.0",
+    "unresolved": 0
+   },
+   {
+    "calls": 12,
+    "candidate_only": 0,
+    "errors": {},
+    "generated": "none",
+    "name": "MiniApp.Core",
+    "notes": [],
+    "resolved": 12,
+    "source_files": 4,
+    "tfm": "net10.0",
+    "unresolved": 0
+   },
+   {
+    "calls": 1,
+    "candidate_only": 0,
+    "errors": {},
+    "generated": "none",
+    "name": "MiniApp.Report",
+    "notes": [],
+    "resolved": 1,
+    "source_files": 1,
+    "tfm": "net10.0",
+    "unresolved": 0
+   }
+  ],
+  "unresolved_calls": 0
+ },
+ "schema": "analysis/1",
+ "source": {
+  "rev": null,
+  "root": "app",
+  "vcs": "none"
+ },
+ "symbols": [
+  {
+   "container": "T:MiniApp.Cli.Program",
+   "file": "src/MiniApp.Cli/Program.cs",
+   "fp": "FGL8EBRi/BC1FNwUOGXBFxp5+R0RlpkoEZaZKMuVDCnxmAwr8ZgMK/GYDCvxmAwr8ZgMK/GYDCvxmAwr8ZgMK/GYDCvxmAwrhJoMLISaDCyEmgwshJoMLISaDCyEmgwshJoMLISaDCyEmgwshJoMLISaDCyEmgwsF5wMLRecDC0XnAwtF5wMLRecDC0XnAwtF5wMLRecDC0XnAwtF5wMLRecDC0XnAwtHKcMNBynDDSvqAw1r6gMNa+oDDWvqAw1r6gMNdWrDDfVqww31asMN9WrDDdorQw4Bm44OQZuODmOsAw6IbIMO9q2DD7atgw+2rYMPtq2DD7atgw+2rYMPtq2DD7atgw+QtblPm24DD+eejhBKHlwUWTe31Zk3t9WZN7fVmTe31Zk3t9WPW/IXsp2217Kdtteu2juY963+Xret/l6xZ0cgb837oW/N+6FvzfuhTsgxYm+5yWKvuclis/c9JDP3PSQXn7plTynCp08pwqdPKcKnTynCp08pwqdPKcKnTynCp08pwqdPKcKnRSqw53tK8Gr7SvBq1mHX7fJokbGNRlezDUZXsw1GV7MgJOQzAYfS9AGH0vQO8KQ0kgWDNhIFgzYSBYM2EgWDNhIFgzYSBYM2KQWbNi6Hwzeuh8M3rofDN66Hwzeuh8M3rofDN54LwzoeC8M6DEk+u+oSAz4qEgM+KhIDPgaUgz+GlIM/hpSDP5y/7D/harK/w==",
+   "hash": "v1:4c4f647cec2a",
+   "kind": "関数",
+   "project": "MiniApp.Cli",
+   "symbol": "M:MiniApp.Cli.Program.Main(System.String[])",
+   "terms": "public static int main string args var service new memoservice inmemorymemorepository changed onchanged if length 2 0 \"add\" add 1 return \"search\" foreach m in search console writeline format memoreport summarize",
+   "tokens": 136,
+   "types": [
+    "T:MiniApp.Core.InMemoryMemoRepository",
+    "T:MiniApp.Core.Memo",
+    "T:MiniApp.Core.MemoService",
+    "T:MiniApp.Report.MemoReport"
+   ],
+   "wire": true
+  },
+  {
+   "container": "T:MiniApp.Cli.Program",
+   "file": "src/MiniApp.Cli/Program.cs",
+   "fp": "m4NNEcuVDCnxmAwrhJoMLISaDCwXnAwtF5wMLY6wDDratgw+X3K1SMp2214MDcti3rf5emLe9JFk616fmuIop7oMxrg7wpDSpBZs2OAiDOA=",
+   "hash": "v1:09c2b16f6e2e",
+   "kind": "関数",
+   "project": "MiniApp.Cli",
+   "symbol": "M:MiniApp.Cli.Program.OnChanged(System.Object,System.EventArgs)",
+   "terms": "private static void onchanged object sender eventargs e console writeline \"changed\"",
+   "tokens": 20
+  },
+  {
+   "container": "T:MiniApp.Core.IMemoRepository",
+   "file": "src/MiniApp.Core/IMemoRepository.cs",
+   "fp": "Y0/IBoSaDCwXnAwt+64MOSGyDDvatgw+ZOOvdWaQRtg=",
+   "hash": "v1:b69761e571c5",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.IMemoRepository.All",
+   "terms": "ireadonlylist memo all",
+   "tokens": 8,
+   "types": [
+    "T:MiniApp.Core.Memo"
+   ]
+  },
+  {
+   "container": "T:MiniApp.Core.IMemoRepository",
+   "file": "src/MiniApp.Core/IMemoRepository.cs",
+   "fp": "Y0/IBoSaDCwXnAwt2rYMPl9ytUhoXS1NQyXnnw==",
+   "hash": "v1:18fa4a819228",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.IMemoRepository.Save(MiniApp.Core.Memo)",
+   "terms": "void save memo",
+   "tokens": 7,
+   "types": [
+    "T:MiniApp.Core.Memo"
+   ]
+  },
+  {
+   "container": "T:MiniApp.Core.InMemoryMemoRepository",
+   "file": "src/MiniApp.Core/InMemoryMemoRepository.cs",
+   "fp": "Y0/IBoSaDCwXnAwt+64MOSGyDDvatgw+mrLGRmTjr3Vi3vSRgJOQzGaQRtg=",
+   "hash": "v1:5af2971657db",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.InMemoryMemoRepository.All",
+   "terms": "public ireadonlylist memo all _items",
+   "tokens": 11,
+   "types": [
+    "T:MiniApp.Core.Memo"
+   ]
+  },
+  {
+   "container": "T:MiniApp.Core.InMemoryMemoRepository",
+   "file": "src/MiniApp.Core/InMemoryMemoRepository.cs",
+   "fp": "Y0/IBvGYDCuEmgwshJoMLBecDC0XnAwt2rYMPpqyxkZfcrVIaF0tTWLe9JEUqsOdQyXnn0Ml55+Ak5DM",
+   "hash": "v1:3c04be0163dd",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.InMemoryMemoRepository.Save(MiniApp.Core.Memo)",
+   "terms": "public void save memo _items add",
+   "tokens": 15,
+   "types": [
+    "T:MiniApp.Core.Memo"
+   ]
+  },
+  {
+   "container": "T:MiniApp.Core.MemoService",
+   "file": "src/MiniApp.Core/MemoService.cs",
+   "fp": "ctTTG4SaDCwXnAwtaK0MONq2DD5i3vSRgJOQzAYfS9CdyrTTncq00267RNw=",
+   "hash": "v1:b5f0f3e5162e",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.MemoService.#ctor(MiniApp.Core.IMemoRepository)",
+   "terms": "public memoservice imemorepository repo _repo",
+   "tokens": 11,
+   "types": [
+    "T:MiniApp.Core.IMemoRepository"
+   ]
+  },
+  {
+   "container": "T:MiniApp.Core.MemoService",
+   "file": "src/MiniApp.Core/MemoService.cs",
+   "fp": "OGXBF8uVDCmEmgwshJoMLBecDC0XnAwt2rYMPl9ytUhi3vSRCbVlmAm1ZZgUqsOdFKrDnYCTkMyFqsr/",
+   "hash": "v1:5b7aa51d10b2",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.MemoService.Add(System.String)",
+   "terms": "public void add string title",
+   "tokens": 15
+  },
+  {
+   "container": "T:MiniApp.Core.MemoService",
+   "file": "src/MiniApp.Core/MemoService.cs",
+   "fp": "Y0/IBjhlwRc4ZcEXctTTGxGWmSjLlQwpy5UMKcuVDCnLlQwp8ZgMK/GYDCvxmAwr8ZgMK4SaDCyEmgwshJoMLISaDCyEmgwsF5wMLRecDC0XnAwtF5wMLRecDC1//GkuaK0MOI6wDDratgw+2rYMPtq2DD5fcrVIDOPdSmhdLU07IMWJvucligm1ZZgJtWWYkHTsmxSqw51DJeefQyXnn5riKKeAk5DMjh9X0YHSK9p1earbdXmq26hIDPgte4X7GlIM/g==",
+   "hash": "v1:3b6431224d4c",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.MemoService.Add(System.String,System.String)",
+   "terms": "public void add string title body var memo new normalize datetime utcnow _repo save changed invoke this eventargs empty",
+   "tokens": 49,
+   "types": [
+    "T:MiniApp.Core.Memo"
+   ]
+  },
+  {
+   "container": "T:MiniApp.Core.MemoService",
+   "file": "src/MiniApp.Core/MemoService.cs",
+   "fp": "Y0/IBnLU0xvxmAwrhJoMLISaDCwXnAwtF5wMLdq2DD5fcrVIaF0tTWULaXNDJeefQyXnn4CTkMyoSAz4GlIM/g==",
+   "hash": "v1:19b9da0dd4c3",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.MemoService.Archive(MiniApp.Core.Memo)",
+   "terms": "public void archive memo _repo save",
+   "tokens": 16,
+   "types": [
+    "T:MiniApp.Core.Memo"
+   ]
+  },
+  {
+   "container": "T:MiniApp.Core.MemoService",
+   "file": "src/MiniApp.Core/MemoService.cs",
+   "fp": "ctTTG/GYDCvxmAwrhJoMLISaDCwXnAwtF5wMLdq2DD5k4691Yt70kV5+6ZWAk5DMlLjn4ZS45+E=",
+   "hash": "v1:30d688c00759",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.MemoService.Count",
+   "terms": "public int count _repo all",
+   "tokens": 14
+  },
+  {
+   "container": "T:MiniApp.Core.MemoService",
+   "file": "src/MiniApp.Core/MemoService.cs",
+   "fp": "Y0/IBsPFuxc4ZcEXqXHUJH+PDCWlkgwn8ZgMK/GYDCuEmgwsF5wMLdq2DD5tuAw/qGPVVkU8xo9i3vSRQyXnn0Ml559DJeefgJOQzDvCkNKoSAz4qEgM+BpSDP4aUgz+cv+w/w==",
+   "hash": "v1:831aee5dc24f",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.MemoService.Format(MiniApp.Core.Memo)",
+   "terms": "public static string format memo at yyyy-mm-dd title",
+   "tokens": 25,
+   "types": [
+    "T:MiniApp.Core.Memo"
+   ]
+  },
+  {
+   "container": "T:MiniApp.Core.MemoService",
+   "file": "src/MiniApp.Core/MemoService.cs",
+   "fp": "OGXBFzhlwRfxmAwrhJoMLISaDCwXnAwtF5wMLdq2DD4M491KDA3LYmLe9JE7wpDS6YfA9YJFDPaCRQz2",
+   "hash": "v1:1fae7cbd69d1",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.MemoService.Normalize(System.String)",
+   "terms": "private static string normalize s trim",
+   "tokens": 15
+  },
+  {
+   "container": "T:MiniApp.Core.MemoService",
+   "file": "src/MiniApp.Core/MemoService.cs",
+   "fp": "Y0/IBjhlwRcE4gEbBOIBGwTiARty1NMbqXHUJPGYDCvxmAwr8ZgMK/GYDCvxmAwrhJoMLISaDCyEmgwshJoMLISaDCyEmgwsF5wMLRecDC0XnAwtF5wMLRecDC0XnAwt+64MOQZuODkhsgw72rYMPp56OEGVEIpCxe1YVVhJnGZYSZxmrvKWbB6PMW1k4691vzfuhb7nJYpZh1+3yaJGxoCTkMx4LwzoeC8M6HgvDOh4LwzoqEgM+BpSDP4=",
+   "hash": "v1:325c9747996a",
+   "kind": "関数",
+   "project": "MiniApp.Core",
+   "symbol": "M:MiniApp.Core.MemoService.Search(System.String)",
+   "terms": "public ienumerable memo search string keyword foreach var m in _repo all if title contains body yield return",
+   "tokens": 47,
+   "types": [
+    "T:MiniApp.Core.Memo"
+   ]
+  },
+  {
+   "container": "T:MiniApp.Report.MemoReport",
+   "file": "src/MiniApp.Report/MemoReport.cs",
+   "fp": "w8W7FzhlwRcaefkdpZIMJ/GYDCuEmgwshJoMLBecDC0XnAwt2rYMPmTe31Zk3t9WYt70kYCTkMwGH0vQO8KQ0pS45+E+wNDiqEgM+BpSDP4=",
+   "hash": "v1:bd49f78fead0",
+   "kind": "関数",
+   "project": "MiniApp.Report",
+   "symbol": "M:MiniApp.Report.MemoReport.Summarize(MiniApp.Core.MemoService)",
+   "terms": "public static string summarize memoservice service count  memos",
+   "tokens": 20,
+   "types": [
+    "T:MiniApp.Core.MemoService"
+   ]
+  }
+ ]
+}

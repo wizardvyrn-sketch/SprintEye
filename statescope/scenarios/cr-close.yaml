@@ -1,0 +1,16 @@
+schema: 1
+title: a change request that is not finished shows what holds it, and closing it carries the rest over to a new change request
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navChanges }, reach: { state: Changes, within: 5s } }
+  - note: 4 items and the discussion Q2611_002 hold it; carry-over and force stay off while their fields are empty
+    on: app
+    do: { click: crTabClose }
+    reach: { state: CrCloseOpen, within: 3s }
+  - { on: app, do: { type: { crCarryTo: "試しの持ち越し" } }, reach: { state: CrCarryReady, within: 3s } }
+  - note: the header counts one more change request; this one is closed (not forced) and offers reopening
+    on: app
+    do: { click: crCarry }
+    reach: { state: CrCarried, within: 5s }

@@ -1,0 +1,14 @@
+{
+  "subject": "focuscoach",
+  "note": "R-13: FocusCoach の開発セッション（本 PC の Claude Code の履歴）の**実際の依頼文**から起点を自動で取る（auto: request）。依頼文は --texts のフォルダの <sha>.txt（利用者の文章なのでリポジトリに入れない）。コミットとの対応は、依頼の内容とコミットの内容・日付の照合（手作業）",
+  "cases": [
+    { "sha": "fc05", "version": "0.5B",  "auto": "request" },
+    { "sha": "fc06", "version": "0.5C",  "auto": "request" },
+    { "sha": "fc07", "version": "0.6A",  "auto": "request" },
+    { "sha": "fc12", "version": "0.8A",  "auto": "request" },
+    { "sha": "fc14", "version": "0.10A", "auto": "request" },
+    { "sha": "fc15", "version": "0.11A", "auto": "request" },
+    { "sha": "fc16", "version": "0.12A", "auto": "request" },
+    { "sha": "fc17", "version": "0.13A", "auto": "request" }
+  ]
+}

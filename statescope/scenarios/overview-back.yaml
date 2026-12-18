@@ -1,0 +1,9 @@
+schema: 1
+title: from the overview to the feature candidates and back with the back button
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: navOverview }, reach: { state: Overview, within: 5s } }
+  - { on: app, do: { click: goFeatures }, reach: { state: FeatFromOverview, within: 5s } }
+  - { on: app, do: { click: back }, reach: { state: Overview, within: 5s } }

@@ -1,0 +1,7 @@
+schema: 1
+title: pick a feature from the map's attention list and see its open development items first (done / out-of-scope folded)
+setup:
+  launch: [app]
+steps:
+  - { on: app, reach: { state: Map, within: 20s } }
+  - { on: app, do: { click: attnF1 }, reach: { state: MapFeatureItems, within: 5s } }

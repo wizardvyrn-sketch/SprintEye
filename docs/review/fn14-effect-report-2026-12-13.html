@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>相互改善サイクルの効果</title>
+<meta name="claude:search" content="StateScope（動作確認の道具）と TraceLoop（SprintEye、追跡の台帳）を連携させた改善サイクルの効果の分析レポート。ソフトの構造から影響範囲を割り出して流すシナリオを選んだ事例を図で示し、見つけた見極めの外れと直し、測った結果、相互サイクルの課題と次の手を並べる。技術レポート、振り返り、効果検証の文書。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5c5c5c,#a8a8a8);--rule:light-dark(#d8d8d8,#333);--red:light-dark(#e4002b,#ff4d5e);--pale:light-dark(#f3f3f3,#1a1a1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Archivo","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px);border-top:6px solid var(--ink)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Archivo","Noto Sans JP",sans-serif;font-stretch:112%;font-weight:800;line-height:1.15;margin:0}
+h1{font-size:clamp(30px,4.6vw,50px)}
+h2{font-size:clamp(24px,3vw,34px);margin-bottom:18px}
+h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+.lead{font-size:18px;color:var(--ink);max-width:62ch;margin-top:16px}
+.meta{color:var(--mute);font-size:14px;margin-top:10px}
+nav{display:flex;gap:18px;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);font-size:14px;overflow-x:auto;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;flex:none}nav a:hover{color:var(--red)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(20px,4vw,56px);align-items:center;margin-top:28px}
+.nums{display:grid;gap:22px}
+.num b{display:block;font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-size:clamp(44px,7vw,78px);line-height:1}
+.num b em{font-style:normal;color:var(--red)}
+.num span{display:block;color:var(--mute);font-size:14px;margin-top:6px;max-width:30ch}
+figure{margin:0}
+svg{display:block;width:100%;height:auto;color:var(--ink)}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:80ch}
+.wide{overflow-x:auto}
+.wide svg{min-width:620px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:28px}
+.card{border-top:3px solid var(--ink);padding-top:14px}
+.ba{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px;margin-top:10px}
+.ba dt{font-weight:700}.ba dt.r{color:var(--red)}.ba dd{margin:0}
+.steps{display:grid;gap:0}
+.step{display:grid;grid-template-columns:5.5em minmax(0,1fr) minmax(0,15em);gap:16px;padding:12px 0;border-bottom:1px solid var(--rule);align-items:center}
+.step .v{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-size:24px}
+.step .t{font-size:15px}
+.bar{display:block;height:12px;background:var(--pale);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.bar i.r{background:var(--red)}
+.step small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:700;border-bottom:2px solid var(--ink)}
+td.k{white-space:nowrap;font-weight:700}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:0 6px;border:1.5px solid currentColor}
+.tag.r{color:var(--red)}
+.issues{display:grid;gap:22px}
+.issue{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:16px;border-top:1px solid var(--rule);padding-top:14px}
+.issue .sev{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800;font-size:26px;line-height:1}
+.issue .sev.r{color:var(--red)}
+.issue p{margin-bottom:6px}
+.issue .fix{font-size:15px}
+.issue .fix b{color:var(--red)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+ul{margin:0;padding-left:1.2em}li{margin-bottom:6px}
+code{font-size:.92em;overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--mute);border-left:3px solid var(--rule);padding-left:12px;margin-top:14px;max-width:80ch}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:repeat(3,minmax(0,1fr))}.num b{font-size:clamp(30px,9vw,48px)}.step{grid-template-columns:4.5em minmax(0,1fr)}.step .bar,.step .m{grid-column:2}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.nums{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="scroll">
+<a href="#summary">結論</a><a href="#structure">構造で見えたもの</a><a href="#cases">効果の事例</a><a href="#progress">経過と測定</a><a href="#gaps">外れと直し</a><a href="#statescope">StateScope 側の効果</a><a href="#issues">課題</a><a href="#next">次の手</a>
+</nav>
+
+<section class="band" id="summary" style="border-top:0">
+<div class="in">
+<h1>構造から選んだシナリオで、既知の回帰 16 件の取りこぼしが 0 件になった。流す本数は約半分。</h1>
+<p class="lead">TraceLoop（SprintEye）の FN-14 <code>trace verify check</code> が、StateScope の変更から影響範囲を割り出して流すシナリオを選んだ。外れを見つけるたびに照合の規則（SprintEye）か定義の索引（StateScope）を直し、両方の版を進めた。ただし実証したのは「既知の回帰を選べるか」までで、選んだシナリオで新しい不具合を捕まえた事例はまだない。これが最大の課題。</p>
+<p class="meta">2026-12-13 の作業（SprintEye 0.66A〜0.70A、StateScope 1.55A・1.60A）。測定はすべて Linux のクラウド環境、正解は StateScope の文書と履歴から作った。</p>
+<div class="hero">
+<div class="nums">
+<div class="num"><b>16<em>→</em>0</b><span>取りこぼし（自己試験の正解 10 変更で 12 件、履歴の回帰で 4 件）</span></div>
+<div class="num"><b>6.1<em>/</em>12</b><span>サンプルの仕込みのバグ 15 個を全部捕まえたときの、流すシナリオの平均本数</span></div>
+<div class="num"><b>13</b><span>見つけて直した見極めの外れ（取りこぼし 8・流し過ぎ 4・指摘のノイズ 1）</span></div>
+</div>
+<figure>
+<svg viewBox="0 0 680 430" role="img" aria-label="相互改善サイクル: StateScope の変更を SprintEye が照合し、流すシナリオを StateScope が実行し、実行の記録を照合に戻す。外れは SprintEye の規則か StateScope の索引の修正につなげる。">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="a1r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs>
+<g font-size="13" fill="currentColor">
+<rect x="10" y="20" width="230" height="96" fill="var(--pale)" stroke="currentColor" stroke-width="2"/>
+<text x="24" y="46" font-weight="800" font-size="15">StateScope の変更</text>
+<text x="24" y="70">関数・行・git の差分</text>
+<text x="24" y="92" fill="var(--mute)">自己試験 7 本／サンプル 12 本</text>
+<rect x="440" y="20" width="230" height="96" fill="var(--pale)" stroke="currentColor" stroke-width="2"/>
+<text x="454" y="46" font-weight="800" font-size="15">SprintEye の照合</text>
+<text x="454" y="70">部品・辺・要素・確認点</text>
+<text x="454" y="92" fill="var(--mute)">trace verify check</text>
+<rect x="440" y="300" width="230" height="96" fill="var(--pale)" stroke="currentColor" stroke-width="2"/>
+<text x="454" y="326" font-weight="800" font-size="15">流すシナリオ</text>
+<text x="454" y="350">不足の指摘・手で流す候補</text>
+<text x="454" y="372" fill="var(--mute)">trace verify plan</text>
+<rect x="10" y="300" width="230" height="96" fill="var(--pale)" stroke="currentColor" stroke-width="2"/>
+<text x="24" y="326" font-weight="800" font-size="15">StateScope の実行</text>
+<text x="24" y="350">判定・シナリオ別の網羅</text>
+<text x="24" y="372" fill="var(--mute)">verdicts.json・coverage.json</text>
+<line x1="242" y1="58" x2="436" y2="58" stroke="currentColor" stroke-width="2" marker-end="url(#a1)"/>
+<text x="339" y="48" text-anchor="middle">--diff・--fn・--cr</text>
+<line x1="555" y1="118" x2="555" y2="296" stroke="currentColor" stroke-width="2" marker-end="url(#a1)"/>
+<text x="563" y="212">影響範囲</text>
+<line x1="436" y1="348" x2="244" y2="348" stroke="currentColor" stroke-width="2" marker-end="url(#a1)"/>
+<text x="339" y="338" text-anchor="middle">--scenario a,b</text>
+<path d="M125 298 V 140 Q125 128 140 128 H 436" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a1)"/>
+<text x="134" y="226">古い・通っていない</text>
+<circle cx="340" cy="232" r="54" fill="none" stroke="var(--red)" stroke-width="3"/>
+<text x="340" y="228" text-anchor="middle" font-weight="800" fill="var(--red)">見極めの外れ</text>
+<text x="340" y="248" text-anchor="middle" fill="var(--red)">正解と比べる</text>
+<path d="M386 205 L 470 122" stroke="var(--red)" stroke-width="2.5" marker-end="url(#a1r)"/>
+<text x="452" y="180" fill="var(--red)">規則を直す 12</text>
+<path d="M294 205 L 210 122" stroke="var(--red)" stroke-width="2.5" marker-end="url(#a1r)"/>
+<text x="150" y="168" fill="var(--red)">索引に足す</text>
+<text x="150" y="186" fill="var(--red)">1.55A・1.60A</text>
+</g>
+</svg>
+<figcaption>相互改善サイクル。黒の矢印が通常の流れ、赤が改善の流れ。外れ 13 件のうち 12 件は SprintEye の照合の規則で直し、機能での絞り込み（M-9）は StateScope の索引（1.60A）も足して直した。シナリオ別の網羅（1.55A）は、連携の検討で見えた課題への StateScope 側の手当て。</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band" id="structure">
+<div class="in">
+<h2>ソフトの構造から見えたもの: 変更からシナリオまでの 1 本の鎖</h2>
+<p>照合は、変えた部品（関数）から辺をたどって影響する部品を集め、部品と UI 要素・ログの出来事の名前を結び、それを操作・確認するシナリオを選ぶ。サイクルで見つかった外れは、どれもこの鎖のどこかの輪が欠けていたもの。図の赤い印が欠けていた所と、その外れの番号。</p>
+<figure class="wide">
+<svg viewBox="0 0 1000 300" role="img" aria-label="変更から部品、辺、要素、シナリオの操作、確認点、流すシナリオまでの鎖。XAML の要素、ws の経路、欄の初期化子、道具の部品、機能の各所が欠けていた。">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-size="13" fill="currentColor">
+<g stroke="currentColor" stroke-width="2" fill="var(--pale)">
+<rect x="10" y="40" width="120" height="70"/><rect x="180" y="40" width="130" height="70"/><rect x="360" y="40" width="150" height="70"/>
+<rect x="560" y="40" width="130" height="70"/><rect x="740" y="40" width="110" height="70"/><rect x="890" y="40" width="100" height="70"/>
+</g>
+<text x="70" y="70" text-anchor="middle" font-weight="800">変更</text><text x="70" y="92" text-anchor="middle" fill="var(--mute)">関数・行・差分</text>
+<text x="245" y="70" text-anchor="middle" font-weight="800">部品</text><text x="245" y="92" text-anchor="middle" fill="var(--mute)">解析の記号 1,436</text>
+<text x="435" y="70" text-anchor="middle" font-weight="800">辺</text><text x="435" y="92" text-anchor="middle" fill="var(--mute)">7,499（またぐ 21）</text>
+<text x="625" y="70" text-anchor="middle" font-weight="800">要素・出来事</text><text x="625" y="92" text-anchor="middle" fill="var(--mute)">名前の文字列</text>
+<text x="795" y="70" text-anchor="middle" font-weight="800">確認点</text><text x="795" y="92" text-anchor="middle" fill="var(--mute)">状態・制約</text>
+<text x="940" y="70" text-anchor="middle" font-weight="800">流す</text><text x="940" y="92" text-anchor="middle" fill="var(--mute)">シナリオ</text>
+<g stroke="currentColor" stroke-width="2"><line x1="132" y1="75" x2="176" y2="75" marker-end="url(#a2)"/><line x1="312" y1="75" x2="356" y2="75" marker-end="url(#a2)"/><line x1="512" y1="75" x2="556" y2="75" marker-end="url(#a2)"/><line x1="692" y1="75" x2="736" y2="75" marker-end="url(#a2)"/><line x1="852" y1="75" x2="886" y2="75" marker-end="url(#a2)"/></g>
+<g fill="var(--red)">
+<circle cx="70" cy="150" r="6"/><text x="70" y="178" text-anchor="middle" font-weight="700">M-10・M-11</text><text x="70" y="196" text-anchor="middle">消した行・混ざる行</text>
+<circle cx="245" cy="150" r="6"/><text x="245" y="178" text-anchor="middle" font-weight="700">M-2・M-8</text><text x="245" y="196" text-anchor="middle">入れ子のフォルダ</text><text x="245" y="214" text-anchor="middle">道具の部品</text>
+<circle cx="435" cy="150" r="6"/><text x="435" y="178" text-anchor="middle" font-weight="700">M-6・M-7</text><text x="435" y="196" text-anchor="middle">ws:// → .Map の経路</text><text x="435" y="214" text-anchor="middle">欄の初期化子</text>
+<circle cx="625" cy="150" r="6"/><text x="625" y="178" text-anchor="middle" font-weight="700">M-1・M-4・M-5</text><text x="625" y="196" text-anchor="middle">XAML の x:Name</text><text x="625" y="214" text-anchor="middle">ログの書き方</text>
+<circle cx="795" cy="150" r="6"/><text x="795" y="178" text-anchor="middle" font-weight="700">0.69B</text><text x="795" y="196" text-anchor="middle">指摘のノイズ</text>
+<circle cx="940" cy="150" r="6"/><text x="940" y="178" text-anchor="middle" font-weight="700">M-3・M-9</text><text x="940" y="196" text-anchor="middle">入口・機能</text><text x="940" y="214" text-anchor="middle">skip（0.67A）</text>
+</g>
+<g stroke="var(--red)" stroke-width="1.5" stroke-dasharray="3 3"><line x1="70" y1="112" x2="70" y2="144"/><line x1="245" y1="112" x2="245" y2="144"/><line x1="435" y1="112" x2="435" y2="144"/><line x1="625" y1="112" x2="625" y2="144"/><line x1="795" y1="112" x2="795" y2="144"/><line x1="940" y1="112" x2="940" y2="144"/></g>
+<text x="10" y="270" fill="var(--mute)">数は StateScope のソース（root ss）とサンプルの定義の索引での照合。要素 27/27・出来事 10/10・確認点 90/91 が結び付く。</text>
+</g>
+</svg>
+<figcaption>変更 → 部品 → 辺 → 要素・出来事 → 確認点 → 流すシナリオ。外れの番号は「外れと直し」の表と同じ。鎖の 1 か所が欠けるだけで「実行するシナリオなし」（取りこぼし）になり、余計な輪があると全部のシナリオが選ばれる（流し過ぎ）。</figcaption>
+</figure>
+<div class="two" style="margin-top:24px">
+<div><h3>静的に見えるもの</h3><p>呼び出し、欄の読み書き、HTTP の <code>/api</code> と WebSocket の経路、SignalR のメッセージ、XAML の要素とイベントの処理、文字列リテラル（要素の名前・ログの文）。プロセスをまたぐ辺も名前の文字列で結べた（サンプルで 21 本）。</p></div>
+<div><h3>静的に見えないもの（推定で補う・人が補う）</h3><p>テンプレートの中の要素や書式で作る AutomationId は入れ物の処理に寄せる（推定）。どのシナリオが道具のどの機能を使うかは、StateScope の索引に書いてもらう必要があった（1.60A）。</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="cases">
+<div class="in">
+<h2>効果の事例: 何が見えて、どの動作確認と修正につながったか</h2>
+<div class="cards">
+
+<article class="card">
+<h3>画面の言語の切り替え → <code>lang</code> の 1 本だけ</h3>
+<figure>
+<svg viewBox="0 0 560 170" role="img" aria-label="MainWindow.OnLanguage の変更が XAML の Click 属性と x:Name を通って、言語の要素を操作するシナリオ lang だけに結び付く。">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-size="12.5" fill="currentColor">
+<g fill="var(--pale)" stroke="currentColor" stroke-width="1.8"><rect x="6" y="50" width="140" height="56"/><rect x="206" y="50" width="150" height="56" stroke="var(--red)" stroke-width="2.5"/><rect x="416" y="50" width="138" height="56"/></g>
+<text x="76" y="74" text-anchor="middle" font-weight="700">MainWindow</text><text x="76" y="94" text-anchor="middle">.OnLanguage</text>
+<text x="281" y="74" text-anchor="middle" font-weight="700" fill="var(--red)">XAML の要素</text><text x="281" y="94" text-anchor="middle">x:Name ＋ Click=</text>
+<text x="485" y="74" text-anchor="middle" font-weight="700">lang</text><text x="485" y="94" text-anchor="middle">7 本中 1 本</text>
+<g stroke="currentColor" stroke-width="1.8"><line x1="148" y1="78" x2="202" y2="78" marker-end="url(#a3)"/><line x1="358" y1="78" x2="412" y2="78" marker-end="url(#a3)"/></g>
+<text x="175" y="40" text-anchor="middle">処理</text><text x="385" y="40" text-anchor="middle">操作する</text>
+<text x="6" y="146" fill="var(--mute)">nav・live・review などの 6 本は流さなくてよい</text>
+</g></svg></figure>
+<dl class="ba"><dt>直す前</dt><dd>要素の名前を .cs と .html の文字列でしか探さず、画面の要素は 29 個中 0 個。10 変更すべてが「実行するシナリオなし」。</dd><dt class="r">直した後</dt><dd>XAML の <code>x:Name</code>・AutomationId を読み、同じタグのイベントの処理と結ぶ（M-1）。要素 29/29、言語の変更は <code>lang</code> だけ、実行の変更は実行系の 3 本だけ。</dd></dl>
+</article>
+
+<article class="card">
+<h3>エージェントの受け口 → プロセスをまたいで <code>desktop-run</code></h3>
+<figure>
+<svg viewBox="0 0 560 170" role="img" aria-label="ホストの Runner が ws の URL で接続し、エージェントの Map の受け口 HandleAsync に届く辺を足したので、エージェントの変更から desktop-run が選ばれる。">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="a4r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs>
+<g font-size="12.5" fill="currentColor">
+<rect x="6" y="20" width="250" height="110" fill="none" stroke="var(--mute)" stroke-dasharray="4 4"/><text x="16" y="38" fill="var(--mute)">ホストのプロセス</text>
+<rect x="304" y="20" width="250" height="110" fill="none" stroke="var(--mute)" stroke-dasharray="4 4"/><text x="314" y="38" fill="var(--mute)">エージェントのプロセス</text>
+<g fill="var(--pale)" stroke="currentColor" stroke-width="1.8"><rect x="20" y="52" width="150" height="54"/><rect x="390" y="52" width="150" height="54"/></g>
+<text x="95" y="75" text-anchor="middle" font-weight="700">Runner</text><text x="95" y="95" text-anchor="middle">ws://{Address}/ws</text>
+<text x="465" y="75" text-anchor="middle" font-weight="700">Agent.HandleAsync</text><text x="465" y="95" text-anchor="middle">.Map("/ws", …)</text>
+<line x1="172" y1="79" x2="386" y2="79" stroke="var(--red)" stroke-width="2.5" marker-end="url(#a4r)"/>
+<text x="280" y="70" text-anchor="middle" fill="var(--red)" font-weight="700">URL の経路の辺</text>
+<text x="6" y="160" fill="var(--mute)">受け口の変更 → 呼び出し元をたどって実行のシナリオへ</text>
+</g></svg></figure>
+<dl class="ba"><dt>直す前</dt><dd>プロセスをまたぐ辺は <code>/api/</code> の HTTP だけ。エージェントの受け口を変えても流すシナリオが出ない（取りこぼし）。</dd><dt class="r">直した後</dt><dd>URL の文字列と <code>.Map("/path", Handler)</code> を結ぶ（M-6）。<code>desktop-run</code> が選ばれる。安全側に <code>review</code> も選ぶ流し過ぎが 1 本残る。</dd></dl>
+</article>
+
+<article class="card">
+<h3>プローブが常に無効（履歴の M4）→ <code>name-symbol</code></h3>
+<figure>
+<svg viewBox="0 0 560 170" role="img" aria-label="画面の処理が Probe.Report を呼び、Report が読む欄 Enabled の初期化子が ReadEnabled を呼ぶ。この欄の初期化子の辺で name-symbol が選ばれる。">
+<defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="a5r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs>
+<g font-size="12.5" fill="currentColor">
+<g fill="var(--pale)" stroke="currentColor" stroke-width="1.8"><rect x="6" y="50" width="120" height="56"/><rect x="176" y="50" width="130" height="56"/><rect x="380" y="50" width="174" height="56"/></g>
+<text x="66" y="74" text-anchor="middle" font-weight="700">name-symbol</text><text x="66" y="94" text-anchor="middle">が操作する画面</text>
+<text x="241" y="74" text-anchor="middle" font-weight="700">Probe.Report</text><text x="241" y="94" text-anchor="middle">if (Enabled) …</text>
+<text x="467" y="74" text-anchor="middle" font-weight="700">ReadEnabled / Decide</text><text x="467" y="94" text-anchor="middle">変えた所</text>
+<line x1="128" y1="78" x2="172" y2="78" stroke="currentColor" stroke-width="1.8" marker-end="url(#a5)"/>
+<line x1="308" y1="78" x2="376" y2="78" stroke="var(--red)" stroke-width="2.5" marker-end="url(#a5r)"/>
+<text x="342" y="40" text-anchor="middle" fill="var(--red)" font-weight="700">欄の初期化子</text>
+<text x="176" y="146" fill="var(--mute)">static readonly bool Enabled = ReadEnabled();</text>
+</g></svg></figure>
+<dl class="ba"><dt>直す前</dt><dd>有効の判定は欄の初期化子の中で呼ばれ、関数どうしの呼び出しの辺が無い。「実行するシナリオなし」。</dd><dt class="r">直した後</dt><dd>欄を読む処理 → 宣言の行で呼ぶ処理、の辺（M-7）。実際にこの回帰を捕まえた <code>name-symbol</code> が入る。</dd></dl>
+</article>
+
+<article class="card">
+<h3>giveUpAfter の無視（履歴の R1）→ 12 本中 <code>server-restart</code> の 1 本</h3>
+<figure>
+<svg viewBox="0 0 560 170" role="img" aria-label="Runner の giveUpAfter の行の変更が、索引の reach.giveUpAfter を持つシナリオ server-restart だけに絞られる。直す前は 0 本、道具モードで 11 本、行と索引で 1 本。">
+<g font-size="12.5" fill="currentColor">
+<text x="6" y="24" font-weight="700">流すシナリオ（サンプル 12 本中）</text>
+<g>
+<text x="6" y="56">0.68A</text><rect x="70" y="44" width="2" height="16" fill="var(--red)"/><text x="80" y="57" fill="var(--red)">0 本・取りこぼし</text>
+<text x="6" y="88">0.69A 関数</text><rect x="100" y="76" width="330" height="16" fill="currentColor"/><text x="438" y="89">11 本</text>
+<text x="6" y="120">0.69A 行</text><rect x="100" y="108" width="30" height="16" fill="var(--red)"/><text x="138" y="121">1 本（索引の giveUpAfter）</text>
+<text x="6" y="152">0.70A 差分</text><rect x="100" y="140" width="30" height="16" fill="var(--red)"/><text x="138" y="153">1 本（消した行も読む）</text>
+</g></g></svg></figure>
+<dl class="ba"><dt>直す前</dt><dd>サンプルのシナリオが StateScope 自身（実行の仕組み）を動かすことを照合が知らず、0 本。</dd><dt class="r">直した後</dt><dd>道具モード（M-8）で 11 本、StateScope 1.60A の索引の <code>giveUpAfter</code> と行での絞り込み（M-9）で 1 本。<code>--diff</code> では書き換えで機能名が消えても前の姿で判定する（M-10）。</dd></dl>
+</article>
+</div>
+</div>
+</section>
+
+<section class="band" id="progress">
+<div class="in">
+<h2>経過と測定: 5 つの版で取りこぼし 0 を保ったまま、物差しを増やした</h2>
+<p>棒は各版で追加・変化した物差しの値。黒は流すシナリオの割合、赤は取りこぼしの件数（直す前）。物差しの台本は <code>scripts/verify-regression.py</code> と <code>scripts/verify-selftest-regression.py</code>。</p>
+<div class="steps" id="steps"></div>
+<p class="note">「割合」は流す本数 ÷ 全シナリオ数。実行の時間ではなく本数で数えている（課題の 1 つ）。単体テストは SprintEye 311 件、StateScope 310 件がすべて合格。</p>
+</div>
+</section>
+
+<section class="band" id="gaps">
+<div class="in">
+<h2>外れと直し: 13 件中 12 件は SprintEye の規則で、1 件は両方で直した</h2>
+<div class="wide" style="overflow-x:auto">
+<table class="stack">
+<thead><tr><th>番号</th><th>外れ</th><th>種類</th><th>直した側</th><th>直し</th></tr></thead>
+<tbody id="gapRows"></tbody>
+</table>
+</div>
+<p class="note">種類: 取りこぼし = 流すべきシナリオが選ばれない。流し過ぎ = 不要なシナリオまで選ぶ（安全だが手間）。M-3・M-11 は物差しで外れる前に、規則を足すときに見込んで直した。</p>
+</div>
+</section>
+
+<section class="band" id="statescope">
+<div class="in">
+<h2>StateScope 側の効果: 照合のために足した出力が、StateScope 自身の関門の穴も見せた</h2>
+<div class="two">
+<div>
+<h3>出力を足した（照合が要求した）</h3>
+<ul>
+<li><b>1.50A</b> 定義の索引 <code>export --index</code>（名前と参照だけ、値は書かない）。照合の入力。</li>
+<li><b>1.55A</b> <code>coverage.json</code> のシナリオ別の網羅。「通っていない（確認点）」をシナリオごとに出せるようになった。</li>
+<li><b>1.60A</b> 索引に到達の <code>giveUpAfter</code> とシナリオの <code>stopOnFailure</code>。道具の変更を機能で絞るのに使う。</li>
+</ul>
+</div>
+<div>
+<h3>構造から見えた StateScope の弱い所</h3>
+<ul>
+<li>新しい定義のキー 29 個のうち、サンプル・自己試験のシナリオで使うのは 3 個だけ（1.55A で点検の台本を追加）。</li>
+<li><code>Runner.cs</code> の変えた関数のうち 48 個に単体テストが届かない（まだ手を打っていない）。</li>
+<li>関門の記録がある 32 版を機械で点検すると、十分 4・一部 27・不足 1。</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="issues">
+<div class="in">
+<h2>課題: 選ぶ精度は測れたが、捕まえる効果はまだ測れていない</h2>
+<div class="issues" id="issueList"></div>
+</div>
+</section>
+
+<section class="band" id="next">
+<div class="in">
+<h2>次の手: 閉じたループを 1 回回し、正解を外から持ち込む</h2>
+<div class="steps">
+<div class="step"><span class="v">1</span><span class="t"><b>StateScope の次の拡張で、<code>--diff</code> → <code>plan</code> → 実行 → 判定を記録する。</b>選んだシナリオだけで回帰を捕まえたか、流さなかったシナリオで後から見つかったものはないかを残す（課題 1・8）。</span></div>
+<div class="step"><span class="v">2</span><span class="t"><b>正解を別の担い手か別の題材から。</b>FocusCoach など第 3 の題材で、規則を変えずに測る（課題 2）。</span></div>
+<div class="step"><span class="v">3</span><span class="t"><b>道具の部品を <code>run</code> の入口から届くものに絞り、機能は索引に宣言してもらう。</b>改善サイクル 3 回目の候補（課題 3・4）。</span></div>
+<div class="step"><span class="v">4</span><span class="t"><b>入力の古さの検査と、段 3（変更要求の画面の「動作確認」タブ）。</b>CLI でなく画面で、人が下書きを確かめられるようにする（課題 5・9）。</span></div>
+</div>
+<p class="note">記録: SprintEye <code>docs/review/fn14-improvement-cycle-2026-12-13.md</code>（サイクル 1・2 と <code>--diff</code>）、<code>docs/review/statescope-integration-2026-12-12.md</code>（連携の検討と試行）、spec 04 §4.9。</p>
+</div>
+</section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const steps=[
+ {v:'0.66A',t:'照合の芯を製品に（サンプルの仕込みのバグ 15 個）',m:'取りこぼし 0、流す 6.9/12',p:6.9/12},
+ {v:'0.67A',t:'台帳とつなぐ。skip のシナリオ（探索）を「手で流す候補」に',m:'取りこぼし 0、流す 6.1/12',p:6.1/12},
+ {v:'0.68A',t:'サイクル 1: StateScope 自身のソースと自己試験の正解 10 変更',m:'取りこぼし 12 → 0、流す 3.5/7',p:3.5/7,miss:12},
+ {v:'0.69A',t:'サイクル 2: 履歴の回帰（自己試験 2・サンプル 4）。0.69B で指摘のノイズ 31 → 1',m:'取りこぼし 4 → 0、R1 は 1/12',p:1/12,miss:4},
+ {v:'0.70A',t:'git の差分の入口。履歴の回帰 4 件を作業中の変更として仕込む',m:'取りこぼし 0、平均 7.0 本（全体の約 66%）',p:0.66}
+];
+document.getElementById('steps').innerHTML=steps.map(s=>`<div class="step"><span class="v">${esc(s.v)}</span><span class="t">${esc(s.t)}<small>${esc(s.m)}</small></span><span class="m"><span class="bar"><i style="width:${(s.p*100).toFixed(0)}%"></i></span>${s.miss?`<span class="bar" style="margin-top:6px"><i class="r" style="width:${(s.miss/16*100).toFixed(0)}%"></i></span>`:''}</span></div>`).join('');
+
+const gaps=[
+ ['0.67A','定義で skip のシナリオ（探索）が「流す」に入る','流し過ぎ','SprintEye','手で流す候補に分ける'],
+ ['M-1','画面の要素が 29 個中 0 個しか結び付かない','取りこぼし','SprintEye','XAML の x:Name・AutomationId → イベントの処理・欄'],
+ ['M-2','src/<プロジェクト>/ の形で端末とフォルダが結べない','取りこぼし','SprintEye','どの深さのプロジェクトのフォルダも'],
+ ['M-3','XAML のイベントの処理を起動の入口に数える','流し過ぎ（見込み）','SprintEye','起動の出来事（Loaded など）だけ入口に'],
+ ['M-4','テンプレートの中の要素・書式の AutomationId','取りこぼし','SprintEye','書式の前の部分で当てる、入れ物の処理に（推定）'],
+ ['M-5','AgentLog.Info(…) の形のログの出来事','取りこぼし','SprintEye','ログの書き方を足す'],
+ ['M-6','ws://…/ws の経路、static Main の入口','取りこぼし','SprintEye','URL の文字列と .Map の受け口を辺に'],
+ ['M-7','欄の初期化子で呼ぶ処理（履歴 M4）','取りこぼし','SprintEye','欄を読む処理 → 宣言の行で呼ぶ処理'],
+ ['M-8','サンプルのシナリオが道具を動かすことを知らない（R1・R3）','取りこぼし','SprintEye','道具モード --harness'],
+ ['M-9','道具の変更でサンプル 11 本が全部選ばれる','流し過ぎ','両方','StateScope 1.60A の索引の giveUpAfter と、行での絞り込み'],
+ ['0.69B','外したシナリオの確認点が「シナリオなし」に 31 件','指摘のノイズ','SprintEye','絞った後のシナリオの確認点だけに'],
+ ['M-10','書き換えで機能名が今の行から消えると絞れない','流し過ぎ','SprintEye','差分の消した行も判定に'],
+ ['M-11','差分に機能に触れない行が混ざる','取りこぼし（見込み）','SprintEye','絞るかを部品ごとに決める [仮案-54]']
+];
+document.getElementById('gapRows').innerHTML=gaps.map(g=>`<tr><td class="k">${esc(g[0])}</td><td>${esc(g[1])}</td><td>${g[2].startsWith('取りこぼし')?`<span class="tag r">${esc(g[2])}</span>`:`<span class="tag">${esc(g[2])}</span>`}</td><td>${esc(g[3])}</td><td>${esc(g[4])}</td></tr>`).join('');
+
+const issues=[
+ {s:'高',r:1,h:'閉じたループが未実証',p:'正解は既知の回帰と文書の表。選んだシナリオを実際に流して、新しい回帰を捕まえた事例がまだない。「選べる」と「捕まえる」は別の主張。',f:'次の StateScope の拡張で --diff → plan → 実行 → 判定を記録し、流さなかったシナリオで後から出た不具合も数える。'},
+ {s:'高',r:1,h:'正解と直しの担い手が同じで、規則が StateScope に合わせ込まれている',p:'外れ 13 件の規則はすべて StateScope の形から足した。正解を作る人と直す人が同じ（同じセッション）で、物差しを通るように直す偏りが起きうる。題材も 1 つ。',f:'第 3 の題材（FocusCoach など）で規則を変えずに測る。正解は先に固定して直しの後で見ない。'},
+ {s:'中',r:0,h:'道具モードの流し過ぎ',p:'道具の部品は「どのシナリオでも動く」ので、関数単位の変更は 11/12 本。実行に乗らない部品（export --index の DefinitionIndex）も同じく 11 本。安全だが削減にならない。',f:'道具の run の入口から届く部品だけを道具の部品にする。'},
+ {s:'中',r:0,h:'機能の対応表が SprintEye 側の手書き',p:'giveUpAfter・fault などの判定は SprintEye が持つ正規表現で、StateScope の語彙に依存する [仮案-53・54]。StateScope の機能が増えるたびに SprintEye を直す結合が生まれる。',f:'機能とその実装の場所を索引で宣言してもらう（statescope-index/1 の互換の追加）。'},
+ {s:'中',r:0,h:'3 つの入力の同期が手作業',p:'解析（scan --reverse）・定義の索引（export --index）・実行の記録（runs/）を別々に更新する。古い解析では行がずれ、A^! の過去のコミットは今のファイルに当てる。索引の形の版の確認も無い。',f:'照合のときに、解析の版・索引の作成元・ソースの HEAD の食い違いを警告する。'},
+ {s:'中',r:0,h:'Linux で測った値で、Windows の現物を見ていない',p:'Linux では WPF の参照が足りず解析の品質が「不良」。自己試験は Windows でしか流れず、自己試験の「通っていない・古い」は未確認。',f:'gate-lan の VM で解析と自己試験の記録を作り、同じ物差しを流す。'},
+ {s:'低',r:0,h:'言語の範囲',p:'部品になるのは C# と html の js だけ。.ps1・.py だけのコミット（例 1.58F）は照合の外。Qt のサンプル（Python）は名前を結べない。',f:'照合の外のファイルを一覧で出すのは済み。多言語は FN-31（LSP）で。'},
+ {s:'低',r:0,h:'効果を本数で数えている',p:'流す本数の割合は時間の削減と同じではない（シナリオの長さが違う）。',f:'実行の記録の所要時間で重みを付けて報告する。'},
+ {s:'低',r:0,h:'結果を見る画面が無い',p:'出力は CLI と JSON だけ。照合は下書き（推定を含む）なので、人が確かめる場所が要る。',f:'段 3: 変更要求の画面の「動作確認」タブ。'}
+];
+document.getElementById('issueList').innerHTML=issues.map((x,i)=>`<div class="issue"><span class="sev${x.r?' r':''}">${esc(x.s)}</span><div><h3>${esc(x.h)}</h3><p>${esc(x.p)}</p><p class="fix"><b>手当て</b> ${esc(x.f)}</p></div></div>`).join('');
+}
+</script>
+</body>
+</html>

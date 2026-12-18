@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>window-spike</title>
+<style>
+  body { font: 14px/1.5 system-ui, "Yu Gothic UI", sans-serif; margin: 16px; background: #0b1220; color: #cfe3ff; }
+  pre { background: #111a2e; padding: 8px; overflow: auto; max-height: 60vh; }
+  button { font: inherit; margin-right: 8px; }
+</style>
+</head>
+<body>
+<h1>window-spike</h1>
+<p>WPF + WebView2 の JSON 橋渡しの試作。<code id="origin"></code></p>
+<button id="run">自己検査を実行</button><button id="ping">ping</button>
+<pre id="log"></pre>
+<script type="module">
+import { hello } from './app.js';
+
+const log = (s) => { document.getElementById('log').textContent += s + '\n'; };
+const wv = window.chrome?.webview;
+document.getElementById('origin').textContent = location.origin;
+
+// ---- 橋渡し(要求 id で応答を対応づける。progress などの通知は購読者へ) ----
+let seq = 0;
+const pending = new Map();
+const listeners = [];
+wv?.addEventListener('message', (e) => {
+  const m = e.data;
+  if (m.ok === undefined) { listeners.forEach((f) => f(m)); return; }
+  const p = pending.get(m.id);
+  if (p) { pending.delete(m.id); m.ok ? p.resolve(m.result) : p.reject(Object.assign(new Error(m.error.message), m.error)); }
+});
+const call = (type, payload) => new Promise((resolve, reject) => {
+  const id = String(++seq);
+  pending.set(id, { resolve, reject });
+  wv.postMessage({ id, type, payload });
+});
+
+// ---- 自己検査 ----
+const pct = (a, p) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
+async function selfTest() {
+  const results = [];
+  const t = async (name, fn) => {
+    try { const detail = await fn(); results.push({ name, ok: true, detail }); log('OK  ' + name + (detail ? ' — ' + detail : '')); }
+    catch (e) { results.push({ name, ok: false, detail: String(e?.message ?? e) }); log('NG  ' + name + ' — ' + (e?.message ?? e)); }
+  };
+  const assert = (c, m) => { if (!c) throw new Error(m); };
+
+  await t('仮想ホストで配信される', async () => {
+    assert(location.origin === 'https://trace.example', 'origin=' + location.origin);
+    return location.origin;
+  });
+  await t('ES モジュールを読み込める', async () => { assert(hello === 'module-ok', 'hello=' + hello); });
+  await t('配信フォルダの JSON を fetch できる', async () => {
+    const j = await (await fetch('data/sample.json')).json();
+    assert(j.features.length === 2, 'features');
+  });
+  await t('ping の往復(100 回)', async () => {
+    const ts = [];
+    for (let i = 0; i < 100; i++) { const t0 = performance.now(); const r = await call('ping', { i }); ts.push(performance.now() - t0); assert(r.echo.i === i, 'echo'); }
+    return `中央値 ${pct(ts, .5).toFixed(2)}ms / p95 ${pct(ts, .95).toFixed(2)}ms`;
+  });
+  await t('並行 20 件が id で正しく対応づく', async () => {
+    const rs = await Promise.all([...Array(20).keys()].map((i) => call('ping', { i })));
+    rs.forEach((r, i) => assert(r.echo.i === i, 'mismatch at ' + i));
+  });
+  await t('日本語・絵文字・改行が往復で壊れない', async () => {
+    const s = '機能候補「F2611_001」\n🙂 𠮷野家 \\ " \u0000end';
+    const r = await call('ping', { s });
+    assert(r.echo.s === s, 'not equal');
+  });
+  await t('エラー応答(ok:false)が例外になる', async () => {
+    try { await call('fail'); } catch (e) { assert(e.code === 'E_TEST', 'code=' + e.code); return; }
+    throw new Error('no error');
+  });
+  await t('未知の type は E_UNKNOWN_TYPE', async () => {
+    try { await call('nope'); } catch (e) { assert(e.code === 'E_UNKNOWN_TYPE', 'code=' + e.code); return; }
+    throw new Error('no error');
+  });
+  await t('進捗の通知(5 回)のあと結果が来る', async () => {
+    const got = []; const f = (m) => { if (m.type === 'progress') got.push(m.payload.done); }; listeners.push(f);
+    const r = await call('slow', { steps: 5 }); listeners.splice(listeners.indexOf(f), 1);
+    assert(r.done === 5 && got.join() === '1,2,3,4,5', 'got=' + got.join());
+  });
+  await t('大きな応答(C#→JS 4MB)', async () => {
+    const t0 = performance.now(); const r = await call('big', { kb: 4096 }); const ms = performance.now() - t0;
+    assert(r.blob.length === 4096 * 1024, 'len=' + r.blob.length); return ms.toFixed(0) + 'ms';
+  });
+  await t('大きな要求(JS→C# 4MB を折り返し)', async () => {
+    const blob = 'y'.repeat(4096 * 1024); const t0 = performance.now(); const r = await call('ping', { blob }); const ms = performance.now() - t0;
+    assert(r.echo.blob.length === blob.length, 'len'); return ms.toFixed(0) + 'ms';
+  });
+  const passed = results.every((r) => r.ok);
+  await call('selftest.report', { passed, results, ua: navigator.userAgent });
+}
+
+document.getElementById('run').onclick = () => selfTest();
+document.getElementById('ping').onclick = async () => log(JSON.stringify(await call('ping', { at: Date.now() })));
+if (new URLSearchParams(location.search).has('selftest')) selfTest();
+else if (!wv) log('chrome.webview がありません(ブラウザ単体で開いています)');
+</script>
+</body>
+</html>

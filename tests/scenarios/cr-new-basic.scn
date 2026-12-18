@@ -1,0 +1,18 @@
+# 変更要求の起票: ID が振られ、採番記録と同じ操作で書かれ、履歴に操作 ID（op）が残り、ログには中身が出ない
+fixture samples/ledger-focuscoach
+as sample-user
+expect ids.next.C == 2
+cr new "再開カードの文言を見直す" from=F2611_001
+expect out ~= C2611_002
+expect yaml.C2611_002.status == 起票
+expect yaml.C2611_002.starts.0.feature == F2611_001
+expect yaml.C2611_002.created.by == sample-user
+expect yaml.C2611_002.history.0.ref ~= op:
+expect yaml.seq.counters.C.2611 == 2
+expect ids.next.C == 3
+expect file.unchanged features/F2611_001.yml == true
+expect log.count ev=ledger.op == 1
+expect log.count ev=ledger.op outcome=ok == 1
+expect log.count ev=start == 1
+expect log.lacks 再開カードの文言
+expect check.violations == 0

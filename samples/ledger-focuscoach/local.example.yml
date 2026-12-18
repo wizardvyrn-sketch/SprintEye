@@ -1,0 +1,5 @@
+# この PC だけの設定の例。実物は local.yml として台帳フォルダの外（または構成管理の対象外）に置く。
+user:
+  name: "sample-user"
+roots:
+  app: "C:\\src\\FocusCoach"

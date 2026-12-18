@@ -1,0 +1,24 @@
+id: "F2611_002"
+name: "サブタスクを次へ進める"
+status: "有効"
+origin:
+  kind: "逆解析"
+  run: "2026-11-05"
+scope:
+  entries:
+    - anchor:
+        root: "app"
+        file: "src/FocusCoach.App/MainWindow.xaml.cs"
+        kind: "関数"
+        symbol: "M:FocusCoach.App.MainWindow.Advance_Click(System.Object,System.Windows.RoutedEventArgs)"
+        hash: "v1:b04f6e18d9a2"
+      kind: "XAMLイベント"
+      certainty: "確実"
+doc:
+  state: "未確認"
+relations:
+  - type: "データ共有"
+    to: "F2611_001"
+    certainty: "推定"
+    basis: "どちらも実行状態（WorkState）を更新する"
+created: { by: "sample-user", at: "2026-11-05T15:12:00+09:00" }

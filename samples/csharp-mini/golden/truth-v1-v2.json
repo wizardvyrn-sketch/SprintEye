@@ -1,0 +1,17 @@
+{
+ "added": [
+  "M:MiniApp.Core.MemoService.Add(System.String,System.String,System.String[])",
+  "M:MiniApp.Core.MemoService.Clean(System.String)",
+  "M:MiniApp.Core.MemoService.Tags"
+ ],
+ "changed": [
+  "M:MiniApp.Cli.Program.Main(System.String[])",
+  "M:MiniApp.Core.MemoService.Add(System.String)",
+  "M:MiniApp.Core.MemoService.Search(System.String)"
+ ],
+ "removed": [
+  "M:MiniApp.Core.MemoService.Add(System.String,System.String)",
+  "M:MiniApp.Core.MemoService.Archive(MiniApp.Core.Memo)",
+  "M:MiniApp.Core.MemoService.Normalize(System.String)"
+ ]
+}

@@ -1,0 +1,62 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.binlog
+publish/
+
+# Node / 画面（React + Vite）
+node_modules/
+dist/
+.vite/
+
+# 台帳・解析結果の実データ（顧客のソースや協議の記録を含みうるため、決してコミットしない）
+ledger/
+# 製品のコードの Ledger/ は台帳の実データではない（Windows は大文字小文字を区別せず上の規則に当たるため、明示で戻す）
+!src/TraceLoop.Core/Ledger/
+*.ledger.db
+*.ledger.db-shm
+*.ledger.db-wal
+# 台帳フォルダの作業ファイル（ロックの印・書き込みの途中の記録。共有しない。spec 03 §3.6.1）
+.lock
+.lock.info
+journal/
+# サンプル・テストの台帳に作られる索引（作り直せる控え）
+samples/**/cache/
+tests/**/cache/
+logs/
+*.jsonl
+!tests/**/*.jsonl
+!samples/**/*.jsonl
+
+# 実際の Q&A 表・議事録（samples/ と tests/ の架空のものだけ許可）
+*.xlsx
+*.xls
+*.docx
+!samples/**/*.xlsx
+!tests/**/*.xlsx
+
+# 秘密情報
+.env
+.env.*
+*.pfx
+
+# OS / エディタ
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
+
+# Claude Code ローカル設定
+.claude/settings.local.json
+
+# 検証プロトの出力(再生成できる。FocusCoach の関数名などを含むためコミットしない)
+prototype/**/prototype-results/
+# 非公開の題材の本当のコミット番号の対応表（commit_ids.py。コミットしない）
+prototype/truth-spike/commit-ids.local.json
+__pycache__/
+# R-16: 実際の呼び出し関係を匿名の添字にした描画の確認用データ（コミットしない）
+prototype/window-spike/ui/public/bench-graph.json

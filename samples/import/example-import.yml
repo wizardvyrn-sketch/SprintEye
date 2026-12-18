@@ -1,0 +1,69 @@
+# 取り込みファイルの例（架空。samples/csharp-mini/v1 を題材にした、別の Claude が作る想定の下書き）
+format: "traceloop-import/1"
+root: "mini"
+generated:
+  by: "Claude（例）"
+  at: "2026-11-10"
+  sources: ["開発タスク一覧（架空）.xlsx"]
+
+features:
+  - key: "memo-core"
+    name: "メモの登録・検索"
+    summary: "メモを追加・検索・件数取得する中心の処理"
+    files:
+      - "src/MiniApp.Core/"
+    notes: "推定: 保管先はメモリ上のみ"
+  - key: "memo-report"
+    name: "メモの集計表示"
+    summary: "メモの件数などを文字列にまとめる"
+    files:
+      - "src/MiniApp.Report/MemoReport.cs"
+  - key: "cli"
+    name: "コマンドライン入口"
+    files:
+      - "src/MiniApp.Cli/Program.cs"
+
+changes:
+  - key: "task-1"
+    title: "メモをアーカイブ済みにできる"
+    background: "不要なメモを消さずに一覧から外したい"
+    refs: ["REQ-001"]
+    features: ["memo-core"]
+    questions: ["q-1"]
+    items:
+      - key: "task-1-1"
+        summary: "アーカイブの処理を足す"
+        feature: "memo-core"
+        target: { file: "src/MiniApp.Core/MemoService.cs", hint: "MemoService.Archive" }
+      - key: "task-1-2"
+        kind: "影響確認"
+        summary: "集計の件数にアーカイブ済みを含めるか確かめる"
+        feature: "memo-report"
+        target: { file: "src/MiniApp.Report/MemoReport.cs", hint: "MemoReport.Summarize" }
+      - key: "task-1-3"
+        kind: "追加テスト"
+        summary: "アーカイブのテストを足す"
+        feature: "memo-core"
+  - key: "task-2"
+    title: "検索で大文字小文字を区別しない"
+    status: "対応中"
+    features: ["memo-core"]
+    items:
+      - key: "task-2-1"
+        summary: "検索の比較を大文字小文字無視にする"
+        feature: "memo-core"
+        status: "実装済み"
+        target: { file: "src/MiniApp.Core/MemoService.cs", hint: "MemoService.Search" }
+      - key: "task-2-2"
+        summary: "保管先の検索も合わせる"
+        feature: "memo-core"
+        status: "対象外"
+        reason: "保管先はメモリのみで影響しない"
+        target: { file: "src/MiniApp.Core/InMemoryMemoRepository.cs" }
+
+questions:
+  - key: "q-1"
+    title: "アーカイブしたメモの検索結果への出し方"
+    question: "既定で検索に含めるか、別の絞り込みにするか"
+    asked_by: "Claude（例）"
+    features: ["memo-core"]

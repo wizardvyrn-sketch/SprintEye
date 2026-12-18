@@ -1,0 +1,15 @@
+<Project>
+  <!-- 製品のコード（src/）だけに効く。prototype/ の使い捨てプロジェクトには影響させない（試作は自分で設定を持つ）。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- docs/Version.md と CLAUDE.md の版と一緒に更新する（CLAUDE.md「Version management」）。 -->
+    <DisplayVersion>0.83K</DisplayVersion>
+    <Version>0.65.0</Version>
+    <InformationalVersion>$(DisplayVersion)</InformationalVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

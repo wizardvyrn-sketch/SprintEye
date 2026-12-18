@@ -1,0 +1,123 @@
+{
+ "schema": "impact-regression/1",
+ "subject": "focuscoach",
+ "weights": {
+  "name": 10,
+  "body": 6,
+  "graph": 4,
+  "tp": 2,
+  "fl": 1,
+  "data": 1,
+  "types": 1,
+  "hub": 3,
+  "wire": 6,
+  "cc": 8
+ },
+ "summary": {
+  "func_avg": 0.6402872099603848,
+  "func_min": 0.5833333333333334,
+  "file_avg": 0.8638888888888889,
+  "file_min": 0.6666666666666666,
+  "req_pooled": 0.627906976744186
+ },
+ "cases": {
+  "fc09": {
+   "version": "0.7A",
+   "methods": 269,
+   "budget": 53,
+   "truth": 19,
+   "func_hits": 12,
+   "truth_files": 9,
+   "file_hits": 8,
+   "wire": 6,
+   "wire_truth": 2,
+   "data_pos": 103,
+   "graph_pos": 176,
+   "cc_pos": 115,
+   "req_truth": 12,
+   "req_hits": 6,
+   "entries": 19,
+   "part": {
+    "groups": 58,
+    "max_share": 0.0632,
+    "cap10": 0.5263,
+    "cap20": 0.7895
+   }
+  },
+  "fc14": {
+   "version": "0.10A",
+   "methods": 312,
+   "budget": 60,
+   "truth": 24,
+   "func_hits": 14,
+   "truth_files": 3,
+   "file_hits": 3,
+   "wire": 7,
+   "wire_truth": 1,
+   "data_pos": 127,
+   "graph_pos": 213,
+   "cc_pos": 109,
+   "req_truth": 7,
+   "req_hits": 6,
+   "entries": 24,
+   "part": {
+    "groups": 61,
+    "max_share": 0.0769,
+    "cap10": 0.4583,
+    "cap20": 0.875
+   }
+  },
+  "fc15": {
+   "version": "0.11A",
+   "methods": 346,
+   "budget": 60,
+   "truth": 15,
+   "func_hits": 11,
+   "truth_files": 3,
+   "file_hits": 2,
+   "wire": 8,
+   "wire_truth": 3,
+   "data_pos": 134,
+   "graph_pos": 257,
+   "cc_pos": 166,
+   "req_truth": 11,
+   "req_hits": 7,
+   "entries": 27,
+   "part": {
+    "groups": 67,
+    "max_share": 0.0665,
+    "cap10": 0.7333,
+    "cap20": 1.0
+   }
+  },
+  "fc16": {
+   "version": "0.12A",
+   "methods": 361,
+   "budget": 60,
+   "truth": 31,
+   "func_hits": 19,
+   "truth_files": 10,
+   "file_hits": 9,
+   "wire": 9,
+   "wire_truth": 7,
+   "data_pos": 142,
+   "graph_pos": 259,
+   "cc_pos": 144,
+   "req_truth": 13,
+   "req_hits": 8,
+   "entries": 29,
+   "part": {
+    "groups": 70,
+    "max_share": 0.0665,
+    "cap10": 0.4839,
+    "cap20": 0.7419
+   }
+  }
+ },
+ "seconds": {
+  "fc09": 11.5,
+  "fc14": 11.3,
+  "fc15": 11.4,
+  "fc16": 12.6
+ }
+}
