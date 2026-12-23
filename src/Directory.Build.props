@@ -7,7 +7,7 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- docs/Version.md と CLAUDE.md の版と一緒に更新する（CLAUDE.md「Version management」）。 -->
-    <DisplayVersion>0.87C</DisplayVersion>
+    <DisplayVersion>0.87D</DisplayVersion>
     <Version>0.65.0</Version>
     <InformationalVersion>$(DisplayVersion)</InformationalVersion>
     <InvariantGlobalization>true</InvariantGlobalization>

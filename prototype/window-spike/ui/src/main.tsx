@@ -59,6 +59,8 @@ const inked = (root: HTMLElement) => [...root.querySelectorAll('canvas')].some((
   return false;
 });
 const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+// 遅い実行機では配置の直後の 1 フレームにまだ何も描かれていないことがある: 描かれるまで最大 3 秒待つ（描かれなければ次の assert が落ちる）
+const drawn = async (root: HTMLElement) => { for (const until = performance.now() + 3000; !inked(root) && performance.now() < until;) await frame(); };
 const ranOnce = { value: false };
 
 function App() {
@@ -101,6 +103,7 @@ function App() {
           const initMs = performance.now() - t0;
           const ms = await layout(cy, 'layered');
           await frame();
+          await drawn(box.current!);
           assert(inked(box.current!), 'canvas is blank');
           return `辺 ${cy.edges().length}、作成 ${initMs.toFixed(0)}ms、配置 ${ms.toFixed(0)}ms`;
         });
