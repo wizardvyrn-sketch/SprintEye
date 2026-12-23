@@ -23,7 +23,7 @@ binary releases must include those full texts (see `docs/publishing.md`).
 | SQLitePCLRaw.lib.e_sqlite3 | 2.1.13 | [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) | Copyright 2014-2024 SourceGear, LLC |
 | SQLitePCLRaw.provider.e_sqlite3 | 2.1.13 | [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) | Copyright 2014-2024 SourceGear, LLC |
 | System.CommandLine | 2.0.14 | [MIT](https://spdx.org/licenses/MIT.html) | © Microsoft Corporation. All rights reserved. |
-| YamlDotNet | 18.1.0 | [MIT](https://spdx.org/licenses/MIT.html) | Copyright (c) Antoine Aubry and contributors |
+| YamlDotNet | 18.1.2 | [MIT](https://spdx.org/licenses/MIT.html) | Copyright (c) Antoine Aubry and contributors |
 
 ## npm packages bundled in the UI (src/TraceLoop.App/ui)
 
