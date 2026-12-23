@@ -164,6 +164,52 @@ public static partial class VerifyDiff
         return o is null ? [] : o.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
     }
 
+    /// <summary>
+    /// 0.86A [仮案-74]: root の下の、管理しているファイルが版 rev と作業ツリーで違うか（違えば、その版の差分の行を今の解析で照らすとずれうる）。
+    /// 読めなければ null（呼び出し側が理由を出す）。管理の外の新しいファイルは数えない。
+    /// </summary>
+    public static bool? DiffersFromWorkTree(string dir, string rev)
+    {
+        var o = Git(dir, ["diff", "--name-only", "--relative", rev, "--"], out _);
+        return o is null ? null : o.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length > 0;
+    }
+
+    /// <summary>
+    /// 0.86A [仮案-74]: 版 rev の root のフォルダの中身を dest に取り出す（<c>git archive rev:&lt;root の位置&gt;</c>。リポジトリには何も書かない）。
+    /// 取り出したファイルの数。失敗は null と error に理由。
+    /// </summary>
+    public static int? Extract(string dir, string rev, string dest, out string? error)
+    {
+        error = null;
+        if (rev.StartsWith('-') || rev.Any(char.IsWhiteSpace)) { error = $"版の指定が不正です: {rev}"; return null; }
+        var prefix = Git(dir, ["rev-parse", "--show-prefix"], out var e0);
+        if (prefix is null) { error = $"root の位置を読めません（{e0}）"; return null; }
+        var top = Git(dir, ["rev-parse", "--show-toplevel"], out var e1);
+        if (top is null) { error = $"リポジトリの最上位を読めません（{e1}）"; return null; }
+        var treeish = $"{rev}:{prefix.Trim().TrimEnd('/')}";
+        try
+        {
+            // 下のフォルダで git archive を動かすと、そのフォルダで更に絞る（rev:prefix の木には prefix が無いので空になる）。最上位で動かす
+            var psi = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            foreach (var a in new[] { "-c", "core.quotepath=false", "-C", top.Trim(), "archive", "--format=tar", treeish }) psi.ArgumentList.Add(a);
+            using var p = Process.Start(psi);
+            if (p is null) { error = "git を起動できません"; return null; }
+            var errTask = p.StandardError.ReadToEndAsync();
+            using var tar = new MemoryStream();
+            p.StandardOutput.BaseStream.CopyTo(tar);
+            if (!p.WaitForExit(120000)) { try { p.Kill(); } catch (InvalidOperationException) { } error = "git archive が時間切れ"; return null; }
+            if (p.ExitCode != 0) { error = $"git archive が失敗しました（{errTask.Result.Trim().Split('\n')[0]}）"; return null; }
+            tar.Position = 0;
+            Directory.CreateDirectory(dest);
+            System.Formats.Tar.TarFile.ExtractToDirectory(tar, dest, overwriteFiles: false);
+            return Directory.EnumerateFiles(dest, "*", SearchOption.AllDirectories).Count();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            error = $"版を取り出せません（{e.GetType().Name}: {e.Message}）"; return null;
+        }
+    }
+
     /// <summary>コミットの日（yyyy-mm-dd）と題。読めなければ null。</summary>
     public static (string Date, string Subject)? CommitInfo(string dir, string rev)
     {

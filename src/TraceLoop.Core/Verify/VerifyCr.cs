@@ -40,6 +40,8 @@ public static class VerifyCr
                     Add(ItemKind.AddTest, $"StateScope の確認点 {f.Point} を見るシナリオを足す（動作確認の充分性）", f.Kind); break;
                 case "実行するシナリオなし":
                     Add(ItemKind.AddTest, "変更した処理を実行する StateScope のシナリオを足す（動作確認の充分性）", f.Kind); break;
+                case VerifyEngine.TestReachKind:   // 0.84A: 届かない部品の名前ごとに 1 件（同じ要約は足さない）
+                    Add(ItemKind.AddTest, $"単体テストが届くようにする: {f.Point}（単体テストの届き方）", f.Kind); break;
             }
         // 流すシナリオは、記録が無い・古い・通っていないものを 1 件ずつ（同じシナリオの指摘はまとめる）
         foreach (var s in a.Plan)

@@ -183,9 +183,10 @@ public static class TraceApp
         var ianalysis = new Option<string?>("--analysis") { Description = "（開発用）索引の代わりに analysis/1 の JSON を読む", Hidden = true };
         var irepo = new Option<string?>("--repo") { Description = "（開発用）--analysis のとき、共変更を見る git リポジトリ", Hidden = true };
         var impact = new Command("impact", "洗い出し: 起点から、変更の影響を受けそうな関数を順位づけて候補に出す（先に `trace scan --reverse`）");
-        foreach (var opt in new Option[] { kw, fn, fl, iroot, top, explain, comments, nocc, at, json, icr, isuggest, ifeat, ianalysis, irepo }) impact.Options.Add(opt);
+        var isib = new Option<string[]>("--sibling") { Description = "種類の起点: 既存の種類の名前（例 reload）。その種類を文字列の定数・欄や値として扱う関数を起点にする（新しい種類を足すときの足し忘れ探し。カンマ区切り・複数指定可）", AllowMultipleArgumentsPerToken = true };
+        foreach (var opt in new Option[] { kw, fn, fl, iroot, top, explain, comments, nocc, at, json, icr, isuggest, ifeat, ianalysis, irepo, isib }) impact.Options.Add(opt);
         impact.SetAction((ParseResult pr, CancellationToken _) => Task.FromResult(ImpactCommand.Run(pr.GetValue(ledger),
-            new ImpactCommand.Options(pr.GetValue(iroot), pr.GetValue(kw) ?? [], pr.GetValue(fn) ?? [], pr.GetValue(fl) ?? [], pr.GetValue(top), pr.GetValue(explain), pr.GetValue(comments), pr.GetValue(nocc), pr.GetValue(at), pr.GetValue(json), pr.GetValue(ianalysis), pr.GetValue(irepo), pr.GetValue(icr), pr.GetValue(isuggest), pr.GetValue(ifeat) ?? []), c)));
+            new ImpactCommand.Options(pr.GetValue(iroot), pr.GetValue(kw) ?? [], pr.GetValue(fn) ?? [], pr.GetValue(fl) ?? [], pr.GetValue(top), pr.GetValue(explain), pr.GetValue(comments), pr.GetValue(nocc), pr.GetValue(at), pr.GetValue(json), pr.GetValue(ianalysis), pr.GetValue(irepo), pr.GetValue(icr), pr.GetValue(isuggest), pr.GetValue(ifeat) ?? [], pr.GetValue(isib) ?? []), c)));
         root.Subcommands.Add(impact);
 
         // ---- trace verify（FN-14、0.66A）----
@@ -197,6 +198,7 @@ public static class TraceApp
         var vharness = new Option<string[]>("--harness") { Description = "道具モード: 照合の対象のソースが試験する側の道具（StateScope 自身）のとき、道具のプロジェクトのフォルダ（例 src/StateScope.Host,src/StateScope.Agent,src/StateScope.Core）。どのシナリオでも動く部品として扱う（アダプタ別のファイルはその端末を起動するときだけ）。省略時は local.yml の verify.statescope.harness", AllowMultipleArgumentsPerToken = true };
         var vapply = new Option<bool>("--apply") { Description = "（--cr と）足りない確認を、その変更要求の開発アイテム（追加テスト・影響確認）として足す。同じ要約のアイテムは足さない" };
         var vdiff = new Option<string?>("--diff") { Description = "git の差分の行を変更として照合する（読むだけ）。値なし = 作業中の変更（HEAD と作業ツリー、管理の外の新しいファイルも）、A = A と作業ツリー、A..B・A...B、A^! = コミット A だけ。名前は root（--source）からの相対", Arity = ArgumentArity.ZeroOrOne };
+        var vnore = new Option<bool>("--no-reanalyze") { Description = "（--diff と）差分の新しい側の版が作業ツリーと違っても、取り出して解析し直さず、今の解析とソースで照らす（行がずれることがある）" };
         var vchanges = new Option<string?>("--changes") { Description = "変更の一覧の JSON（[{key, title, units:[ファイル|名前], lines:[ファイル:行], at}]）" };
         var vfn = new Option<string[]>("--fn") { Description = "変えた部品（型.メンバー、Main:MapPost /api/…、ファイル|名前。複数指定可）", AllowMultipleArgumentsPerToken = true };
         var vline = new Option<string[]>("--line") { Description = "変えた行（root からの相対のファイル:行。複数指定可）", AllowMultipleArgumentsPerToken = true };
@@ -206,18 +208,18 @@ public static class TraceApp
         var vanalysis = new Option<string?>("--analysis") { Description = "（開発用）索引の代わりに analysis/1 の JSON を読む", Hidden = true };
         var verify = new Command("verify", "動作確認の充分性（StateScope との照合、FN-14）");
         var vcheck = new Command("check", "変更ごとに、流す StateScope のシナリオと、足りない確認（確認点なし・シナリオなし・通っていない・古い・実行するシナリオなし）を出す（台帳には書かない）");
-        foreach (var opt in new Option[] { vindex, vsource, vroot, vruns, vcr, vapply, vharness, vdiff, vchanges, vfn, vline, vat, vtitle, vjson, vanalysis }) vcheck.Options.Add(opt);
+        foreach (var opt in new Option[] { vindex, vsource, vroot, vruns, vcr, vapply, vharness, vdiff, vnore, vchanges, vfn, vline, vat, vtitle, vjson, vanalysis }) vcheck.Options.Add(opt);
         vcheck.SetAction((ParseResult pr, CancellationToken _) => Task.FromResult(VerifyCommand.Check(pr.GetValue(ledger),
             new VerifyCommand.Options(pr.GetValue(vindex), pr.GetValue(vsource), pr.GetValue(vroot), pr.GetValue(vruns), pr.GetValue(vchanges), pr.GetValue(vfn) ?? [],
                 pr.GetValue(vline) ?? [], pr.GetValue(vat), pr.GetValue(vtitle), pr.GetValue(vjson), pr.GetValue(vanalysis), pr.GetValue(vcr), pr.GetValue(vapply), Harness: pr.GetValue(vharness),
-                Diff: DiffValue(pr, vdiff)), c)));
+                Diff: DiffValue(pr, vdiff), NoReanalyze: pr.GetValue(vnore)), c)));
         verify.Subcommands.Add(vcheck);
         var vplan = new Command("plan", "流す StateScope のシナリオだけを、`statescope run <defs> --scenario …` の形で出す（--cr・--fn・--line・--changes）");
-        foreach (var opt in new Option[] { vindex, vsource, vroot, vruns, vcr, vharness, vdiff, vchanges, vfn, vline, vanalysis }) vplan.Options.Add(opt);
+        foreach (var opt in new Option[] { vindex, vsource, vroot, vruns, vcr, vharness, vdiff, vnore, vchanges, vfn, vline, vanalysis }) vplan.Options.Add(opt);
         vplan.SetAction((ParseResult pr, CancellationToken _) => Task.FromResult(VerifyCommand.Check(pr.GetValue(ledger),
             new VerifyCommand.Options(pr.GetValue(vindex), pr.GetValue(vsource), pr.GetValue(vroot), pr.GetValue(vruns), pr.GetValue(vchanges), pr.GetValue(vfn) ?? [],
                 pr.GetValue(vline) ?? [], null, null, false, pr.GetValue(vanalysis), pr.GetValue(vcr), false, PlanOnly: true, Harness: pr.GetValue(vharness),
-                Diff: DiffValue(pr, vdiff)), c)));
+                Diff: DiffValue(pr, vdiff), NoReanalyze: pr.GetValue(vnore)), c)));
         verify.Subcommands.Add(vplan);
         var vdefs = new Argument<string>("defs") { Description = "StateScope の定義のフォルダ（system.yaml・screens/・model/・scenarios/）" };
         var vout = new Option<string?>("--out") { Description = "書き出すファイル（省略時は標準出力）" };

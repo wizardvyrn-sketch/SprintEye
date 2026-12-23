@@ -70,7 +70,7 @@
 | `ledger.conflict` | CAS の不一致 | `ids`（衝突した ID の一覧） | E_CONFLICT の対 |
 | `ledger.stale` | SQLite の古さの検知 | `changed`・`added`・`removed`（YAML の件数）・`action`（refresh/rebuild）・`ms` | **既存の索引が古かった・壊れていた・形式が違ったときだけ**（初回の作成・自分の書き込みの直後の更新では出さない）。実装済み（0.44A） |
 | `scan.start` / `scan.done` | スキャン（ジョブ） | `root`（root 名。`LogRootName` 型）・終了: `files`・`bytes`・`ms`・`outcome`（解析ができたら `symbols`・`calls`・`unresolved`・`level`〔良好/低下/不良〕を足す） | 関数名は出さない。実装済み（0.45A）: 解析をした回は `symbols`・`calls`・`unresolved`・`level`・`skipped`（前回と同じソースの版で飛ばしたか）を足す。`level` が良好でなければログの水準は warn |
-| `verify.check` | 動作確認の充分性の照合（`trace verify check`、0.66A。画面の「動作確認」タブ〔`verify.check`・`verify.apply`〕も同じイベント、0.71A） | `root`・`points`（確認点）・`linked`（部品に結び付いた確認点）・`scenarios`・`changes`・`plan`（流すシナリオの延べ数）・`findings`（指摘の数）・`files`（`--diff` のときだけ、差分のファイルの数。0.70A）・`ms`・`outcome` | **実装済み（0.66A）**。関数名・確認点の名前・シナリオの ID・ソースの文字は出さない（件数だけ） |
+| `verify.check` | 動作確認の充分性の照合（`trace verify check`、0.66A。画面の「動作確認」タブ〔`verify.check`・`verify.apply`〕も同じイベント、0.71A） | `root`・`points`（確認点）・`linked`（部品に結び付いた確認点）・`scenarios`・`changes`・`plan`（流すシナリオの延べ数）・`findings`（指摘の数）・`files`（`--diff` のときだけ、差分のファイルの数。0.70A）・`reanalyzed_symbols`（`--diff` で新しい側の版を取り出して解析し直したときだけ、その版の記号の数。0.86A）・`ms`・`outcome` | **実装済み（0.66A）**。関数名・確認点の名前・シナリオの ID・ソースの文字は出さない（件数だけ） |
 | `impact.done` | 洗い出し（`trace impact`） | `root`・`symbols`（対象の関数の数）・`starts`（起点の関数の数）・`budget`・`shown`・`ms`・`outcome` | **実装済み（0.46A）**。起点の語・関数名・ファイル名は出さない（件数だけ）。起点に合う関数が無い・解析が無いときは `outcome=error` |
 | `analysis.run` | 洗い出しの実行 | `cr`（C の ID）・`run`（実行番号）・`candidates`・`shown`・`digest`（`Hash`）・`rules`（`Hash`）・`input_level` | 台帳の `analysis_runs` と対応（03 章 §3.6.6） |
 | `anchor.track` | anchor の追跡（§3.6.14） | `lost`・`proposed`（段階ごとの件数）・`ms` | 提案の確認・付け替えは `ledger.op` |

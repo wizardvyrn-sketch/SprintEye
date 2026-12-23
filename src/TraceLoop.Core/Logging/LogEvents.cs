@@ -127,10 +127,10 @@ public sealed record ImpactDoneEvent(LogRootName Root, long Symbols, long Starts
 
 /// <summary>0.66A（FN-14）: 動作確認の充分性の照合（trace verify check）の要約。件数だけ。関数名・確認点の名前・シナリオの ID は出さない。</summary>
 /// <remarks>0.70A: <c>--diff</c> のときだけ <c>files</c>（差分のファイルの数）。ファイル名は出さない。</remarks>
-public sealed record VerifyCheckEvent(LogRootName Root, long Points, long Linked, long Scenarios, long Changes, long Plan, long Findings, long Ms, LogOutcome Outcome, long? DiffFiles = null) : LogEvent
+public sealed record VerifyCheckEvent(LogRootName Root, long Points, long Linked, long Scenarios, long Changes, long Plan, long Findings, long Ms, LogOutcome Outcome, long? DiffFiles = null, long? ReanalyzedSymbols = null) : LogEvent
 {
     public override string Ev => "verify.check";
-    public override void Fields(LogWriter w) { w.RootName("root", Root); w.Count("points", Points); w.Count("linked", Linked); w.Count("scenarios", Scenarios); w.Count("changes", Changes); w.Count("plan", Plan); w.Count("findings", Findings); if (DiffFiles is { } df) w.Count("files", df); w.Ms("ms", Ms); w.Enum("outcome", Outcome); }
+    public override void Fields(LogWriter w) { w.RootName("root", Root); w.Count("points", Points); w.Count("linked", Linked); w.Count("scenarios", Scenarios); w.Count("changes", Changes); w.Count("plan", Plan); w.Count("findings", Findings); if (DiffFiles is { } df) w.Count("files", df); if (ReanalyzedSymbols is { } rs) w.Count("reanalyzed_symbols", rs); w.Ms("ms", Ms); w.Enum("outcome", Outcome); }
 }
 
 /// <summary>Q&amp;A 表の取り込み（trace qa import）の要約。件数とファイル名だけ。質問・回答・シート名・No は出さない。</summary>

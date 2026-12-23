@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using TraceLoop.Analyzers.CSharp;
 using TraceLoop.Core.Analysis;
 using TraceLoop.Core.Index;
 using TraceLoop.Core.Ledger;
@@ -18,7 +19,7 @@ static class VerifyCommand
 {
     public sealed record Options(string? IndexFile, string? Source, string? Root, string? Runs, string? ChangesFile, IReadOnlyList<string> Functions,
         IReadOnlyList<string> Lines, string? At, string? Title, bool Json, string? AnalysisFile, string? Cr = null, bool Apply = false, bool PlanOnly = false,
-        IReadOnlyList<string>? Harness = null, string? Diff = null);
+        IReadOnlyList<string>? Harness = null, string? Diff = null, bool NoReanalyze = false);
 
     static readonly JsonSerializerOptions JsonOut = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -45,7 +46,10 @@ static class VerifyCommand
     public static int Check(string? ledgerFlag, Options o, CmdCtx c)
     {
         var sw = Stopwatch.StartNew();
+        using var temp = new TempTree(c.Err);   // 0.86A: 古い版を取り出したフォルダ（終わりに消す）
         // ---- 解析の結果（台帳の索引、または --analysis の JSON）とソースの場所。索引・実行の記録・root は local.yml の verify.statescope でも書ける（0.67A）----
+        string? currentLevel = null;   // 0.86A: 今の解析の入力の品質（解析し直した版と比べるため）
+        IReadOnlyList<string>? exclude = null;   // 0.85A: root の exclude（Java・Kotlin を読むときに当てる）
         AnalysisGraph graph; string? sourceDir = o.Source is null ? null : Path.GetFullPath(o.Source, c.Cwd); string rootName;
         string? ledgerDir = null; LedgerSnapshot? ledgerSnap = null;
         string? indexFile = o.IndexFile is null ? null : Path.GetFullPath(o.IndexFile, c.Cwd);
@@ -57,7 +61,7 @@ static class VerifyCommand
         {
             var r = AnalysisResult.FromJson(File.ReadAllText(Path.GetFullPath(o.AnalysisFile, c.Cwd)));
             graph = new AnalysisGraph(r.Symbols, r.Entries, r.Calls, r.Data, r.Branches);
-            rootName = r.Source.Root;
+            rootName = r.Source.Root; currentLevel = r.Input.Level;
         }
         else
         {
@@ -75,10 +79,46 @@ static class VerifyCommand
             var root = rootWanted is not null ? cfg.Roots.FirstOrDefault(x => x.Name == rootWanted) : cfg.Roots.FirstOrDefault(x => li.GetAnalysisState(x.Name) is not null) ?? cfg.Roots.FirstOrDefault();
             if (root is null) { c.Err.WriteLine($"E_NOT_FOUND: root が見つかりません（{rootWanted}）"); return TraceApp.Usage; }
             if (li.LoadGraph(root.Name) is not { } g) { c.Err.WriteLine($"E_NOT_FOUND: root {root.Name} の解析結果がありません。先に `trace scan --reverse` を実行してください"); return TraceApp.CheckFailed; }
-            graph = g; rootName = root.Name;
+            graph = g; rootName = root.Name; exclude = root.Exclude; currentLevel = li.GetAnalysisState(root.Name)?.Level;
             sourceDir ??= snap.Local is { } l && l.Roots.TryGetValue(root.Name, out var lp) ? lp : root.Path is { } rp ? Path.GetFullPath(rp, dir) : null;
         }
         if (sourceDir is null || !Directory.Exists(sourceDir)) { c.Err.WriteLine($"E_NOT_FOUND: 対象のソースのフォルダがありません（--source で指定してください）: {sourceDir}"); return TraceApp.Usage; }
+        if (o.NoReanalyze && o.Diff is null) { c.Err.WriteLine("E_BAD_REQUEST: --no-reanalyze は --diff と使います"); return TraceApp.Usage; }
+
+        // ---- 0.86A [仮案-74]: 差分（--diff）。新しい側の版が作業ツリーと違えば、その版を取り出して解析し直し、そのソースで照らす ----
+        List<DiffFile>? diffFiles = null; string? diffRev = null, diffEnd = null; Reanalysis? reanalysis = null; var kept = false;
+        var modelDir = sourceDir;
+        if (o.Diff is not null)
+        {
+            diffRev = o.Diff.Length == 0 ? null : o.Diff;
+            if (VerifyDiff.Read(sourceDir, diffRev, out var err, out diffEnd) is not { } df) { c.Err.WriteLine($"E_BAD_REQUEST: 差分を読めません: {err}"); return TraceApp.Usage; }
+            diffFiles = df;
+            if (diffEnd is not null && df.Count > 0)
+            {
+                if (VerifyDiff.DiffersFromWorkTree(sourceDir, diffEnd) is not { } differs) { c.Err.WriteLine($"E_BAD_REQUEST: 版 {diffEnd} と作業ツリーを比べられません"); return TraceApp.Usage; }
+                if (differs && o.NoReanalyze) kept = true;
+                else if (differs)
+                {
+                    if (o.ChangesFile is not null || Split(o.Functions).Count > 0 || Split(o.Lines).Count > 0 || o.Cr is not null)
+                    {
+                        c.Err.WriteLine($"E_BAD_REQUEST: 差分の新しい側の版 {diffEnd} は作業ツリーと違うので、その版を解析し直して照らします。--cr・--fn・--line・--changes の変更は今のソースの変更なので、一緒には照らせません（別々に流すか、--no-reanalyze で今の解析を使う）");
+                        return TraceApp.Usage;
+                    }
+                    var rsw = Stopwatch.StartNew();
+                    var dest = temp.Create();
+                    if (VerifyDiff.Extract(sourceDir, diffEnd, dest, out var xerr) is not { } extracted) { c.Err.WriteLine($"E_BAD_REQUEST: 版 {diffEnd} を取り出せません: {xerr}（--no-reanalyze で今の解析を使えます）"); return TraceApp.CheckFailed; }
+                    AnalysisResult ar;
+                    try { ar = CSharpAnalyzer.Analyze(rootName, dest, exclude ?? [], "none"); }
+                    catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+                    {
+                        c.Err.WriteLine($"E_BAD_REQUEST: 版 {diffEnd} を解析できません（{e.GetType().Name}: {e.Message}。--no-reanalyze で今の解析を使えます）"); return TraceApp.CheckFailed;
+                    }
+                    graph = new AnalysisGraph(ar.Symbols, ar.Entries, ar.Calls, ar.Data, ar.Branches);
+                    modelDir = dest;
+                    reanalysis = new Reanalysis(diffEnd, extracted, ar.Symbols.Count, ar.Input.Level, ar.Input.UnresolvedCalls, ar.Input.Calls, rsw.ElapsedMilliseconds, currentLevel);
+                }
+            }
+        }
 
         // ---- 索引・ソース（読むだけ）・実行の記録 ----
         if (indexFile is null) { c.Err.WriteLine("E_BAD_REQUEST: 定義の索引を --index で指定するか、local.yml の verify.statescope.index に書いてください"); return TraceApp.Usage; }
@@ -86,7 +126,7 @@ static class VerifyCommand
         try
         {
             index = VerifyLoader.ReadIndex(indexFile);
-            model = VerifyLoader.Build(index, graph, VerifyLoader.LoadSource(sourceDir, graph), harness);
+            model = VerifyLoader.Build(index, graph, VerifyLoader.LoadSource(modelDir, graph, exclude), harness);
         }
         catch (VerifySetupException e) { c.Err.WriteLine($"{(e.Problem == VerifySetupProblem.IndexMissing ? "E_NOT_FOUND" : "E_BAD_REQUEST")}: {e.Message}"); return TraceApp.Usage; }
         if (index["tool"]?.GetValue<string>() == DefsIndex.Tool && !o.Json)
@@ -128,15 +168,14 @@ static class VerifyCommand
         }
         // 0.70A: --diff [版]: git の差分の行を 1 つの変更にする（読むだけ）。版が無ければ作業中の変更（HEAD と作業ツリー、管理の外の新しいファイル）
         DiffSummary? diff = null;
-        if (o.Diff is not null)
+        if (diffFiles is { } files)
         {
-            var rev = o.Diff.Length == 0 ? null : o.Diff;
-            if (VerifyDiff.Read(sourceDir, rev, out var err, out var endRev) is not { } files) { c.Err.WriteLine($"E_BAD_REQUEST: 差分を読めません: {err}"); return TraceApp.Usage; }
+            var rev = diffRev; var endRev = diffEnd;
             var info = endRev is null ? null : VerifyDiff.CommitInfo(sourceDir, endRev);
             var at = o.At ?? info?.Date ?? (endRev is null ? c.Clock.GetLocalNow().ToString("yyyy-MM-dd") : null);
             var title = o.Title ?? (rev is not null && rev.EndsWith("^!", StringComparison.Ordinal) && info is { } ci ? ci.Subject : "");
             var ch = VerifyDiff.ToChange(rev ?? "作業中の変更", title, at, files);
-            var hit = files.Where(f => !f.Deleted && VerifyDiff.Positions(f).Any(l => VerifyEngine.UnitAt(model.Units, model.Lines, f.Path, l) is not null)).Select(f => f.Path).ToList();
+            var hit = files.Where(f => !f.Deleted && VerifyDiff.Positions(f).Any(l => VerifyEngine.AnyUnitAt(model, f.Path, l) is not null)).Select(f => f.Path).ToList();
             // 0.82A: 部品に当てたファイルの中で、どの部品にも当たらない行（列挙型・コンストラクタの無い型の欄・型の外）。黙って落とさず出す
             var unmatched = files.Where(f => !f.Deleted && hit.Contains(f.Path))
                 .SelectMany(f => f.Lines.Where(l => VerifyEngine.UnitAt(model.Units, model.Lines, f.Path, l) is null
@@ -145,9 +184,9 @@ static class VerifyCommand
             var inert = files.Where(f => !f.Deleted).SelectMany(f => f.Lines.Where(l => VerifyEngine.UnitAt(model.Units, model.Lines, f.Path, l) is { } u
                 && model.Lines.TryGetValue(f.Path, out var tx) && l >= 1 && l <= tx.Length && VerifyEngine.InertTopLine(u, tx[l - 1]))).Count();
             var outside = files.Where(f => !f.Deleted && !hit.Contains(f.Path)).Select(f => f.Path).Order(StringComparer.Ordinal).ToList();
-            var shifted = endRev is null ? [] : VerifyDiff.ChangedSince(sourceDir, endRev, hit);
+            var shifted = endRev is null || reanalysis is not null ? [] : VerifyDiff.ChangedSince(sourceDir, endRev, hit);   // 0.86A: 解析し直したなら行はその版のファイルに当てている
             diff = new DiffSummary(ch.Key, files.Count, hit.Count, outside, files.Where(f => f.Deleted).Select(f => f.Path).Order(StringComparer.Ordinal).ToList(),
-                files.Count(f => f.Untracked), shifted, files.Count(f => f.Trivial == TrivialKind.VersionOnly), files.Count(f => f.Trivial == TrivialKind.WhitespaceOnly), unmatched, inert);
+                files.Count(f => f.Untracked), shifted, files.Count(f => f.Trivial == TrivialKind.VersionOnly), files.Count(f => f.Trivial == TrivialKind.WhitespaceOnly), unmatched, inert, reanalysis, kept);
             if (files.Count > 0) changes.Add(ch);
             else if (changes.Count == 0) { c.Out.WriteLine($"差分がありません（{ch.Key}）"); return TraceApp.Ok; }
         }
@@ -161,8 +200,9 @@ static class VerifyCommand
             // trace verify plan: 流すシナリオだけ（変更ごとの和。StateScope にそのまま貼れる形）
             var plan = results.SelectMany(r => r.Plan).Distinct(StringComparer.Ordinal).ToList();
             c.Out.WriteLine(VerifyLoader.RunCommand(plan) ?? "流すシナリオはありません（`trace verify check` で理由を見る）");
+            if (diff?.Reanalyzed is { } pr) foreach (var l in ReanalysisLines(pr)) c.Err.WriteLine(l.TrimStart());
             if (diff is { Shifted.Count: > 0 }) c.Err.WriteLine($"注意: {ShiftedNote(diff)}");
-            c.Log.Write(new VerifyCheckEvent(LogRootName.From(rootName), s.Points, s.PointsLinked, model.Scenarios.Count, changes.Count, plan.Count, results.Sum(r => r.Findings.Count), sw.ElapsedMilliseconds, LogOutcome.Ok, diff?.Files));
+            c.Log.Write(new VerifyCheckEvent(LogRootName.From(rootName), s.Points, s.PointsLinked, model.Scenarios.Count, changes.Count, plan.Count, results.Sum(r => r.Findings.Count), sw.ElapsedMilliseconds, LogOutcome.Ok, diff?.Files, reanalysis?.Symbols));
             return TraceApp.Ok;
         }
         List<(string Id, VerifyItemProposal P)> added = [];
@@ -181,6 +221,9 @@ static class VerifyCommand
         else
         {
             c.Out.WriteLine($"照合 root {rootName}: 部品 {s.Units}・辺 {s.Edges}（プロセスをまたぐ経路・メッセージ {s.CrossKindsCount}）・要素 {s.ElementsLinked}/{s.Elements}（確実 {s.ElementsSure}）・出来事 {s.EventsLinked}/{s.Events}・確認点 {s.PointsLinked}/{s.Points}・シナリオ {model.Scenarios.Count}・実行の記録 {runs.Count} シナリオ分");
+            // 0.84A: 単体テストの届き方（C# の部品だけ）。テストが無ければ見ないことを言う（黙って外さない）
+            c.Out.WriteLine(model.Tests.Roots == 0 ? "  単体テスト: 見つからない（テストの属性 [Fact] などが無い）ので、届き方は見ません"
+                : $"  単体テスト {model.Tests.Roots} 本（C# の部品のうち届く {model.Tests.Reached.Count(u => !model.Tests.Side.Contains(u))}・テストの側 {model.Tests.Side.Count}。TypeScript の部品は見ない）");
             if (s.Unlinked.Count > 0) c.Out.WriteLine($"  結び付かない要素: {string.Join(", ", s.Unlinked.Take(12))}{(s.Unlinked.Count > 12 ? " ほか" : "")}");
             foreach (var r in results)
             {
@@ -189,6 +232,8 @@ static class VerifyCommand
                 if (diff is not null && r.Key == diff.Key)
                 {
                     c.Out.WriteLine($"  差分: ファイル {diff.Files}（部品に当てた {diff.Matched}{(diff.Untracked > 0 ? $"・管理の外の新しいファイル {diff.Untracked}" : "")}）");
+                    if (diff.Reanalyzed is { } ra) foreach (var l in ReanalysisLines(ra)) c.Out.WriteLine(l);
+                    if (diff.KeptAnalysis) c.Out.WriteLine("  今の解析で照らしました（--no-reanalyze。新しい側の版は作業ツリーと違います）");
                     if (diff.Outside.Count > 0) c.Out.WriteLine($"  部品の無いファイル（照合の外）: {string.Join(", ", diff.Outside.Take(8))}{(diff.Outside.Count > 8 ? $" ほか {diff.Outside.Count - 8}" : "")}");
                     if (diff.InertLines > 0) c.Out.WriteLine($"  数えない行（画面のファイルの残りの空行・注釈・import）: {diff.InertLines} 行");
                     if (diff.UnmatchedLines.Count > 0) c.Out.WriteLine($"  部品に当たらない行（照合の外。列挙型・コンストラクタの無い型の欄など）: {diff.UnmatchedLines.Count} 行（{string.Join(", ", diff.UnmatchedLines.Take(8))}{(diff.UnmatchedLines.Count > 8 ? " ほか" : "")}）");
@@ -216,17 +261,46 @@ static class VerifyCommand
             c.Out.WriteLine("※ 照合は下書きです（名前の文字列での静的な結び付き。推定は推定）。流すシナリオは `statescope run <defs> --scenario a,b` に貼れます");
         }
         c.Log.Write(new VerifyCheckEvent(LogRootName.From(rootName), s.Points, s.PointsLinked, model.Scenarios.Count, changes.Count,
-            results.Sum(r => r.Plan.Count), results.Sum(r => r.Findings.Count), sw.ElapsedMilliseconds, LogOutcome.Ok, diff?.Files));
+            results.Sum(r => r.Plan.Count), results.Sum(r => r.Findings.Count), sw.ElapsedMilliseconds, LogOutcome.Ok, diff?.Files, reanalysis?.Symbols));
         return TraceApp.Ok;
     }
 
     /// <summary>--diff の要約（端末と JSON だけ。ログにはファイルの数だけ）。</summary>
     /// <param name="Shifted">差分の新しい側の版の後にまた変わったファイル（行を今のファイルに当てるので、ずれうる）。</param>
+    /// <param name="Reanalyzed">0.86A: 新しい側の版を取り出して解析し直したとき、その要約。</param>
+    /// <param name="KeptAnalysis">0.86A: 新しい側の版は作業ツリーと違うが、--no-reanalyze で今の解析を使った。</param>
     sealed record DiffSummary(string Key, int Files, int Matched, IReadOnlyList<string> Outside, IReadOnlyList<string> Deleted, int Untracked, IReadOnlyList<string> Shifted, int VersionOnly,
-        int WhitespaceOnly, IReadOnlyList<string> UnmatchedLines, int InertLines);
+        int WhitespaceOnly, IReadOnlyList<string> UnmatchedLines, int InertLines, Reanalysis? Reanalyzed = null, bool KeptAnalysis = false);
+
+    /// <summary>0.86A [仮案-74]: 解析し直した版の要約（端末と JSON。ログには記号の数だけ）。</summary>
+    sealed record Reanalysis(string Rev, int Files, int Symbols, string Level, int Unresolved, int Calls, long Ms, string? CurrentLevel);
+
+    static IEnumerable<string> ReanalysisLines(Reanalysis r)
+    {
+        yield return $"  解析し直した版: {r.Rev}（取り出したファイル {r.Files}・記号 {r.Symbols}・入力の品質 {r.Level}{(r.CurrentLevel is { } cl ? $"（今の解析は {cl}）" : "")}・{r.Ms} ms。行と部品はその版のもの。今の解析と台帳は変えていません）";
+        if (r.Level != AnalysisResult.Good)
+            yield return $"  警告: その版の解析の入力の品質が「{r.Level}」です（未解決の呼び出し {r.Unresolved}/{r.Calls}）。取りこぼしが出ることがあります";
+    }
 
     static string ShiftedNote(DiffSummary d) =>
-        $"{string.Join(", ", d.Shifted.Take(6))}{(d.Shifted.Count > 6 ? " ほか" : "")} はその版の後にも変わっています（行は今のファイルに当てるので、ずれることがあります。正確には版を取り出したソースで照合する）";
+        $"{string.Join(", ", d.Shifted.Take(6))}{(d.Shifted.Count > 6 ? " ほか" : "")} はその版の後にも変わっています（--no-reanalyze なので行は今のファイルに当てています。ずれることがあります）";
+
+    /// <summary>0.86A: 取り出した版のフォルダ。終わりに消す（git のオブジェクトではないが、読み取り専用のファイルがあっても消せるように属性を戻す）。</summary>
+    sealed class TempTree(TextWriter err) : IDisposable
+    {
+        public string? Dir { get; private set; }
+        public string Create() => Dir = Directory.CreateTempSubdirectory("traceloop-rev-").FullName;
+        public void Dispose()
+        {
+            if (Dir is null || !Directory.Exists(Dir)) return;
+            try
+            {
+                foreach (var f in Directory.EnumerateFiles(Dir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+                Directory.Delete(Dir, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { err.WriteLine($"注意: 一時のフォルダを消せませんでした: {Dir}（{e.Message}）"); }
+        }
+    }
 
     static List<string> Split(IEnumerable<string> xs) => xs.SelectMany(x => x.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToList();
 }

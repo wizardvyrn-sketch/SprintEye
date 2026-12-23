@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 使い捨て（coverage-spike）: C# 解析部品で、ソースのフォルダの解析結果（analysis/1 の JSON）を書き出す。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>CoverageSpike</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/TraceLoop.Analyzer.CSharp/TraceLoop.Analyzer.CSharp.csproj" />
+  </ItemGroup>
+
+</Project>

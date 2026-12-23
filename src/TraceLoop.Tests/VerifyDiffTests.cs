@@ -243,9 +243,10 @@ public class VerifyDiffTests
             var (c3, o3, _) = await Run(repo, ["verify", "plan", "--analysis", analysis, "--index", index, "--source", root, "--harness", "tool/Host", "--diff"]);
             Assert.Equal(TraceApp.Ok, c3);
             Assert.Equal("statescope run <defs> --scenario fast,slow", o3.Trim());
-            // コミットの後にまた変わったファイルは、行がずれうると注意する
-            var (_, o4, _) = await Run(repo, [.. common, "--diff", "HEAD^!"]);
+            // コミットの後にまた変わったファイル: 0.86A からはその版を解析し直す。--no-reanalyze なら今の解析で、行がずれうると注意する
+            var (_, o4, _) = await Run(repo, [.. common, "--diff", "HEAD^!", "--no-reanalyze"]);
             Assert.Contains("その版の後にも変わっています", o4);
+            Assert.Contains("今の解析で照らしました（--no-reanalyze", o4);
             // 版の指定の誤り・作業ツリーの外
             var (c5, _, e5) = await Run(repo, [.. common, "--diff", "--output=x"]);
             Assert.Equal(TraceApp.Usage, c5);
@@ -257,6 +258,128 @@ public class VerifyDiffTests
         finally
         {
             DeleteRepo(repo);
+            File.Delete(analysis); File.Delete(index);
+        }
+    }
+
+    [Fact]
+    public async Task An_old_commit_is_matched_against_its_own_reanalysed_source()
+    {
+        // 0.86A [仮案-74]: 差分の新しい側の版が作業ツリーと違えば、その版を取り出して解析し直し、そのソースで照らす（行も部品もその版のもの）
+        if (!HasGit()) return;
+        var (repo, root, analysis, index) = Fixture();
+        try
+        {
+            var before = Directory.EnumerateDirectories(Path.GetTempPath(), "traceloop-rev-*").Count();
+            string[] common = ["verify", "check", "--analysis", analysis, "--index", index, "--source", root, "--harness", "tool/Host"];
+            Edit(root, 6, "  void Check(Reach r) { Log(r); }");
+            var java = Path.Combine(root, "b", "Bridge.java");
+            Directory.CreateDirectory(Path.GetDirectoryName(java)!);
+            File.WriteAllText(java, "class Bridge {\n  void serve() {\n    reply(\"hello\", \"op\");\n  }\n}\n");
+            Git(repo, "add", "-A");
+            Git(repo, "commit", "-q", "-m", "log in check");
+            // 最新のコミットと作業ツリーが同じなら、解析し直さない
+            var (c0, o0, e0) = await Run(repo, [.. common, "--diff", "HEAD^!"]);
+            Assert.True(c0 == TraceApp.Ok, e0);
+            Assert.DoesNotContain("解析し直した版", o0);
+            // そのあと上に 2 行足すと、今のファイルの 6 行目は WaitReach の中。その版の 6 行目は Check
+            var p = Path.Combine(root, "tool", "Host", "Runner.cs");
+            File.WriteAllText(p, "// a\n// b\n" + File.ReadAllText(p));
+            File.WriteAllText(java, string.Concat(Enumerable.Repeat("// x\n", 6)) + File.ReadAllText(java));   // Java の関数は今のファイルでは 7 行目から
+            Git(repo, "commit", "-q", "-am", "header");
+            // 今の解析は今のファイルの行（WaitReach 4-7・Check 8）
+            File.WriteAllText(analysis, File.ReadAllText(analysis).Replace("[2, 5]", "[4, 7]").Replace("[6, 6]", "[8, 8]"));
+            var (c1, o1, e1) = await Run(repo, [.. common, "--diff", "HEAD~1^!"]);
+            Assert.True(c1 == TraceApp.Ok, e1);
+            Assert.Contains("解析し直した版: HEAD~1", o1);
+            Assert.Contains("（今の解析は 良好）", o1);
+            Assert.Contains("変えた部品: Runner.Check", o1);
+            Assert.DoesNotContain("その版の後にも変わっています", o1);
+            var (c2, o2, _) = await Run(repo, [.. common, "--diff", "HEAD~1^!", "--json"]);
+            Assert.Equal(TraceApp.Ok, c2);
+            var d = JsonNode.Parse(o2)!["diff"]!;
+            Assert.Equal("HEAD~1", d["reanalyzed"]!["rev"]!.GetValue<string>());
+            Assert.True(d["reanalyzed"]!["symbols"]!.GetValue<int>() >= 2);
+            Assert.Empty(d["shifted"]!.AsArray());
+            Assert.Empty(d["outside"]!.AsArray());                                   // Java の行もその版のファイルで関数に当たる
+            // --no-reanalyze: 今の解析（--analysis の JSON）とファイルに当てる。ずれうると注意する
+            var (c3, o3, _) = await Run(repo, [.. common, "--diff", "HEAD~1^!", "--no-reanalyze"]);
+            Assert.Equal(TraceApp.Ok, c3);
+            Assert.DoesNotContain("解析し直した版", o3);
+            Assert.Contains("変えた部品: Runner.WaitReach", o3);                     // 今のファイルの 6 行目（その版の Check の行とはずれる）
+            Assert.Contains("その版の後にも変わっています", o3);
+            // 今のソースの変更と一緒には照らせない・--no-reanalyze は --diff と
+            var (c4, _, e4) = await Run(repo, [.. common, "--diff", "HEAD~1^!", "--fn", "Runner.Check"]);
+            Assert.Equal(TraceApp.Usage, c4);
+            Assert.Contains("一緒には照らせません", e4);
+            var (c5, _, e5) = await Run(repo, [.. common, "--fn", "Runner.Check", "--no-reanalyze"]);
+            Assert.Equal(TraceApp.Usage, c5);
+            Assert.Contains("--no-reanalyze は --diff と", e5);
+            // verify plan も同じ（解析し直したことは標準エラーへ）
+            var (c6, o6, e6) = await Run(repo, ["verify", "plan", "--analysis", analysis, "--index", index, "--source", root, "--harness", "tool/Host", "--diff", "HEAD~1^!"]);
+            Assert.Equal(TraceApp.Ok, c6);
+            Assert.Contains("解析し直した版: HEAD~1", e6);
+            Assert.StartsWith("statescope run", o6.Trim());
+            // 一時のフォルダは残さない（実行の前後で数が増えない）
+            Assert.Equal(before, Directory.EnumerateDirectories(Path.GetTempPath(), "traceloop-rev-*").Count());
+        }
+        finally
+        {
+            DeleteRepo(repo);
+            File.Delete(analysis); File.Delete(index);
+        }
+    }
+
+    [Fact]
+    public async Task Flaky_runs_and_timing_are_shown_by_the_cli()
+    {
+        // 0.87A [仮案-75]: 流すシナリオの記録で判定が混ざれば「揺れている」。待ちを足した変更は「時間に依る変更」（繰り返しの回数を添える）
+        if (!HasGit()) return;
+        var (repo, root, analysis, index) = Fixture();
+        var runs = Path.Combine(repo, "..", Path.GetFileName(repo) + "-runs");
+        try
+        {
+            foreach (var (run, verdict) in new[] { ("r1", "review"), ("r2", "pass"), ("r3", "pass") })
+            {
+                Directory.CreateDirectory(Path.Combine(runs, run));
+                File.WriteAllText(Path.Combine(runs, run, "verdicts.json"), $$"""{ "scenarios": [ { "id": "fast", "verdict": "{{verdict}}", "start": "2026-11-09T10:00" }, { "id": "slow", "verdict": "pass", "start": "2026-11-09T10:00" } ] }""");
+            }
+            Edit(root, 4, "    Check(r); Thread.Sleep(10);");
+            var (c, o, e) = await Run(repo, ["verify", "check", "--analysis", analysis, "--index", index, "--source", root, "--harness", "tool/Host", "--runs", runs, "--diff", "--at", "2026-11-08"]);
+            Assert.True(c == TraceApp.Ok, e);
+            Assert.Contains("流す: fast slow", o);
+            Assert.Contains("- 揺れている: fast 記録 3 回（変更の日から）: pass 2・review 1", o);
+            Assert.DoesNotContain("揺れている: slow", o);
+            Assert.Contains("- 時間に依る変更: Runner.WaitReach 待ち・時限・時刻・出来事の購読を含む: Runner.WaitReach（Thread.Sleep）。流すシナリオ（fast slow）を 10 回ほど繰り返して", o);
+            Assert.Contains("記録（変更の日から）: fast 3 回・slow 3 回", o);
+        }
+        finally
+        {
+            DeleteRepo(repo); if (Directory.Exists(runs)) DeleteRepo(runs);
+            File.Delete(analysis); File.Delete(index);
+        }
+    }
+
+    [Fact]
+    public void Extract_writes_the_revision_of_the_root_folder_only()
+    {
+        if (!HasGit()) return;
+        var (repo, root, analysis, index) = Fixture();
+        var dest = Directory.CreateTempSubdirectory("tl-x-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "tool", "Host", "Runner.cs"), "changed\n");
+            Assert.True(VerifyDiff.DiffersFromWorkTree(root, "HEAD"));
+            var n = VerifyDiff.Extract(root, "HEAD", Path.Combine(dest, "t"), out var err);
+            Assert.True(n == 2, err);                                                     // Host.csproj と Runner.cs（README.md は root の外）
+            Assert.StartsWith("class Runner {", File.ReadAllText(Path.Combine(dest, "t", "tool", "Host", "Runner.cs")));
+            Assert.Null(VerifyDiff.Extract(root, "no-such-rev", Path.Combine(dest, "u"), out var err2));
+            Assert.Contains("git archive", err2);
+            Assert.Null(VerifyDiff.Extract(root, "--output=x", Path.Combine(dest, "v"), out _));
+        }
+        finally
+        {
+            DeleteRepo(repo); DeleteRepo(dest);
             File.Delete(analysis); File.Delete(index);
         }
     }

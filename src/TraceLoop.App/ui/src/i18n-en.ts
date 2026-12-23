@@ -574,5 +574,5 @@ export const EN_VOCAB: Record<string, string> = {
   '関連': 'Related', '付随解決': 'Resolved as consequence', '重複': 'Duplicate', '関係なし': 'Not related',
   // 動作確認の照合の指摘の種類（本体の語）
   '確認点なし': 'No check point', '確認点なし（直接）': 'No direct check point', 'シナリオなし': 'No scenario', '実行するシナリオなし': 'No scenario runs the change',
-  '機能を使うシナリオなし': 'No scenario uses the feature', '実行の記録なし': 'No run record', '古い': 'Stale', '通っていない': 'Not passing', '通っていない（確認点）': 'Check point not reached',
+  '機能を使うシナリオなし': 'No scenario uses the feature', '実行の記録なし': 'No run record', '古い': 'Stale', '通っていない': 'Not passing', '通っていない（確認点）': 'Check point not reached', '単体テストが届かない': 'No unit test reaches the change', '言語の境目の見直し': 'Review the other side of a language boundary', '揺れている': 'Flaky', '時間に依る変更': 'Timing-dependent change', '環境に依る変更': 'Environment-dependent change',
 };

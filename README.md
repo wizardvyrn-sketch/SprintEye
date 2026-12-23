@@ -31,7 +31,7 @@ Impact analysis was measured against one WPF application of the author's ([Focus
 ## Known limitations
 
 - Verified on one development PC (Windows 11) and on CI; **not used on a real project yet**. Linux runs the tests and the CLI but not the window.
-- Only C# is analysed. Links that cannot be traced statically are shown as inferred (推定); automatic output is a draft that a person confirms.
+- Only C# is analysed in full. Since 0.85A, `trace verify check` also reads Java / Kotlin function boundaries and string literals to infer cross-language links (nothing more). Links that cannot be traced statically are shown as inferred (推定); automatic output is a draft that a person confirms.
 - Impact analysis was measured on one main subject and one second subject; other systems may rank differently.
 - The specification, plan and review records are in Japanese (this README, the CLI help and the UI have English where noted in the specification).
 - Most of the code and documents were written with an AI coding assistant (Claude Code) under human direction and review.
@@ -69,7 +69,7 @@ dotnet run --project src/TraceLoop.Cli -- check --ledger samples/ledger-focuscoa
 ## 既知の制限
 
 - 確かめたのは開発に使う PC（Windows 11）と CI だけで、**実案件での運用はまだ**。Linux ではテストと CLI は動くが、窓は動かない。
-- 解析は C# だけ。静的にたどれない結びは「推定」と表示し、自動の出力は人が確かめる下書き。
+- 本格的な解析は C# だけ。0.85A から `trace verify check` は Java・Kotlin の関数の切れ目と文字列の定数だけを読み、言語の境目の結び付きを推定する。静的にたどれない結びは「推定」と表示し、自動の出力は人が確かめる下書き。
 - 洗い出しの測定は主な題材 1 つと 2 つ目の題材 1 つだけ。ほかのシステムでは順位が変わりうる。
 - 仕様書・計画・レビューの記録は日本語。
 - コードと文書の多くは、人の指示とレビューのもとで AI のコーディング支援（Claude Code）が書いた。

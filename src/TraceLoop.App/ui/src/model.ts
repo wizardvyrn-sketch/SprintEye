@@ -175,6 +175,9 @@ export function itemProgress(items: CrItemInfo[]): { done: number; total: number
 export const VERIFY_KINDS: { kind: string; tone: 'warn' | 'info' }[] = [
   { kind: '確認点なし', tone: 'warn' }, { kind: '実行するシナリオなし', tone: 'warn' }, { kind: '機能を使うシナリオなし', tone: 'warn' },
   { kind: 'シナリオなし', tone: 'warn' }, { kind: '通っていない', tone: 'warn' }, { kind: '通っていない（確認点）', tone: 'warn' },
+  { kind: '単体テストが届かない', tone: 'warn' },   // 0.84A
+  { kind: '言語の境目の見直し', tone: 'info' },   // 0.85A（推定）
+  { kind: '揺れている', tone: 'warn' }, { kind: '時間に依る変更', tone: 'info' }, { kind: '環境に依る変更', tone: 'info' },   // 0.87A
   { kind: '古い', tone: 'info' }, { kind: '実行の記録なし', tone: 'info' }, { kind: '確認点なし（直接）', tone: 'info' },
 ];
 

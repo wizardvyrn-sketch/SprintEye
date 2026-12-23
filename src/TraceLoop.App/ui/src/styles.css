@@ -151,7 +151,7 @@ textarea.input { resize: vertical; }
 /* 変更要求の「動作確認」タブ（FN-14 の段 3） */
 pre.code { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12px; overflow-x: auto; }
 code.cmd { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 12px; overflow-wrap: anywhere; }
-.vgroup { margin: 8px 0; } .vfind { margin: 4px 0 0; padding-left: 18px; font-size: 13px; } .vfind li { margin: 2px 0; } .vfind code { font-size: 12px; color: var(--info); }
+.vgroup { margin: 8px 0; } .vfind { margin: 4px 0 0; padding-left: 18px; font-size: 13px; } .vfind li { margin: 2px 0; overflow-wrap: anywhere; } .vfind code { font-size: 12px; color: var(--info); }
 .muted.small { font-size: 12px; margin-top: 12px; }
 .nodelabel.satmore { fill: var(--accent, #7fd); font-weight: 600; pointer-events: all; }
 .list .row.dim { opacity: .7; }

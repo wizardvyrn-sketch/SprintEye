@@ -15,7 +15,7 @@ namespace TraceLoop.Cli;
 static class ImpactCommand
 {
     public sealed record Options(string? Root, IReadOnlyList<string> Keywords, IReadOnlyList<string> Functions, IReadOnlyList<string> Files,
-        int Top, bool Explain, bool Comments, bool NoCochange, string? At, bool Json, string? AnalysisFile, string? Repo, string? Cr = null, string? Suggest = null, IReadOnlyList<string>? Features = null);
+        int Top, bool Explain, bool Comments, bool NoCochange, string? At, bool Json, string? AnalysisFile, string? Repo, string? Cr = null, string? Suggest = null, IReadOnlyList<string>? Features = null, IReadOnlyList<string>? Siblings = null);
 
     static readonly Dictionary<string, string> Label = new()
     {
@@ -29,7 +29,10 @@ static class ImpactCommand
         var sw = Stopwatch.StartNew();
         var start = new ImpactStart(Split(o.Keywords), Split(o.Functions), Split(o.Files));
         var featureIds = Split(o.Features ?? []);
-        if (start.IsEmpty && featureIds.Count == 0 && o.Cr is null && o.Suggest is null) { c.Err.WriteLine("E_BAD_REQUEST: 起点を --keyword（語）・--fn（関数名の一部）・--file（パスの一部）・--feature（機能の ID）のどれかで指定してください"); return TraceApp.Usage; }
+        var siblings = Split(o.Siblings ?? []);
+        if (start.IsEmpty && featureIds.Count == 0 && siblings.Count == 0 && o.Cr is null && o.Suggest is null) { c.Err.WriteLine("E_BAD_REQUEST: 起点を --keyword（語）・--fn（関数名の一部）・--file（パスの一部）・--feature（機能の ID）・--sibling（既存の種類の名前）のどれかで指定してください"); return TraceApp.Usage; }
+        if (siblings.Count > 0 && o.Cr is not null) { c.Err.WriteLine("E_BAD_REQUEST: --sibling の起点は変更要求への記録にまだ対応していません（候補を見て、--fn で関数を起点に記録してください）"); return TraceApp.Usage; }
+        if (siblings.FirstOrDefault(w => w.Length < 2) is { } shortWord) { c.Err.WriteLine($"E_BAD_REQUEST: --sibling の語は 2 文字以上にしてください（{shortWord}）"); return TraceApp.Usage; }
 
         // ---- 解析結果を読む ----
         AnalysisGraph graph; string rootName; string? rootDir; string level;
@@ -77,6 +80,16 @@ static class ImpactCommand
         try { start = ImpactRunner.ResolveStarts(ledgerSnap, graph, start, featureIds, o.Cr, out persistStarts); }
         catch (ImpactRunException e) { c.Err.WriteLine($"{e.Code}: {e.Message}"); return TraceApp.Usage; }
 
+        // ---- 種類の起点（0.84A）: 既存の種類を値として扱う関数を、本文を読んで起点に足す ----
+        List<SiblingHit> sibHits = [];
+        if (siblings.Count > 0)
+        {
+            if (rootDir is null) { c.Err.WriteLine("E_BAD_REQUEST: --sibling は関数の本文を読みます。--analysis のときは --repo でソースの場所を指定してください"); return TraceApp.Usage; }
+            try { sibHits = SiblingStarts.Find(graph, rootDir, siblings); }
+            catch (IOException e) { c.Err.WriteLine($"E_NOT_FOUND: {e.Message}"); return TraceApp.CheckFailed; }
+            start = start with { Exact = start.ExactSymbols.Concat(sibHits.SelectMany(h => h.Symbols)).Distinct(StringComparer.Ordinal).ToList() };
+        }
+
         // ---- 順位づけ ----
         var cochange = ImpactRunner.Cochange(graph, rootDir, new ImpactRunOptions(o.Comments, o.NoCochange, o.At), out var ccNoteOf);
         var res = ImpactEngine.Rank(graph, start, null, cochange, o.Comments);
@@ -108,6 +121,9 @@ static class ImpactCommand
         }
 
         c.Out.WriteLine($"洗い出し root {rootName}: 関数 {res.Total} 件 / 起点 {res.AllStarts} 件（名前に合う {res.NameStarts}・本文まで広げて {res.AllStarts}）/ 予算 {res.Budget} 件（全体の 20% かつ 60 件以下）");
+        foreach (var h in sibHits)
+            c.Out.WriteLine(h.Symbols.Count == 0 ? $"  種類の起点「{h.Word}」: 値として扱う関数が見つからない（文字列の定数 \"{h.Word}\" も、呼び出しでない名前 {h.Word} も無い）"
+                : $"  種類の起点「{h.Word}」: 値として扱う関数 {h.Symbols.Count} 件（文字列の定数 {h.ByLiteral}・欄や値の名前 {h.ByMember}）。新しい種類を足すなら、これらに足し忘れが無いか見る");
         var wordHits = start.Keywords.Select(k => StartAdvisor.Hits(graph, k)).ToList();
         if (wordHits.Count > 0) c.Out.WriteLine("  語ごとの合う関数: " + string.Join(" / ", wordHits.Select(h => $"{h.Word} {h.Total}")));
         foreach (var h in wordHits.Where(h => h.Total > StartAdvisor.TooBroad)) c.Out.WriteLine($"  警告: 「{h.Word}」は {h.Total} 件の関数に合い、広すぎて絞れません（{StartAdvisor.TooBroad} 件以下の語がよい）");

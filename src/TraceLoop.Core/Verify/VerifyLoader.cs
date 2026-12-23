@@ -37,7 +37,7 @@ public static class VerifyLoader
         var sourceDir = snap.Local is { } l && l.Roots.TryGetValue(root.Name, out var lp) ? lp : root.Path is { } rp ? Path.GetFullPath(rp, ledgerDir) : null;
         if (sourceDir is null || !Directory.Exists(sourceDir)) throw new VerifySetupException(VerifySetupProblem.NoSource, $"root {root.Name} のソースのフォルダがありません（local.yml の roots で場所を書いてください）");
         var index = ReadIndex(indexFile);
-        var model = Build(index, graph, LoadSource(sourceDir, graph), vs.Harness is { Count: > 0 } h ? [.. h] : []);
+        var model = Build(index, graph, LoadSource(sourceDir, graph, root.Exclude), vs.Harness is { Count: > 0 } h ? [.. h] : []);
         var runs = vs.Runs is { } vr ? VerifyEngine.ReadRuns(LoadRuns(Path.GetFullPath(vr, ledgerDir))) : new Dictionary<string, RunSummary>();
         return new VerifyInputs(model, runs, root.Name, sourceDir, vs.Runs is not null);
     }
@@ -66,9 +66,20 @@ public static class VerifyLoader
     }
 
     /// <summary>ソース（読むだけ）: 解析の記号のある .cs、root の下の .html（bin・obj・node_modules を除く）、解析の記号のファイルを含むプロジェクトの .csproj と .xaml。</summary>
-    public static VerifySource LoadSource(string root, AnalysisGraph graph)
+    /// <param name="exclude">0.85A: root の exclude の glob（Java・Kotlin のファイルにだけ当てる。null なら当てない）。</param>
+    public static VerifySource LoadSource(string root, AnalysisGraph graph, IReadOnlyList<string>? exclude = null)
     {
         var files = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        // 0.85A [仮案-73]: Java・Kotlin（関数の切れ目と文字列の定数だけを読む。言語の境目の推定の結び付き）。ビルドの出力・root の exclude は除く
+        var ex = exclude is null ? null : new Index.GlobSet(exclude);
+        foreach (var p in Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories))
+        {
+            if (!(p.EndsWith(".java", StringComparison.Ordinal) || p.EndsWith(".kt", StringComparison.Ordinal))) continue;
+            var rel = Rel(root, p);
+            if (Skip(rel) || rel.Contains("/build/", StringComparison.Ordinal) || rel.StartsWith("build/", StringComparison.Ordinal) || rel.Contains("/.gradle/", StringComparison.Ordinal)
+                || (ex is not null && ex.IsMatch(rel))) continue;
+            files[rel] = Lines(p);
+        }
         foreach (var f in graph.Symbols.Select(s => s.File).Distinct())
         {
             var p = Path.Combine(root, f);
