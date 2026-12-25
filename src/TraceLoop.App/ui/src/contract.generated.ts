@@ -323,6 +323,7 @@ export interface VerifyCrResult {
   manualOnly: string[];
   runsButNotObserve: string[];
   excess: number;
+  fallback: string[];
   findings: VerifyFindingInfo[];
   proposals: VerifyProposalInfo[];
   command?: string | null;
@@ -455,6 +456,7 @@ export interface WordHitInfo {
   body: number;
   samples: string[];
   tooBroad: boolean;
+  narrower: NarrowerWord[];
 }
 export interface FeatureHitInfo {
   id: string;
@@ -670,6 +672,10 @@ export interface CrItemInfo {
 export interface EntryInfo {
   name: string;
   kind: string;
+}
+export interface NarrowerWord {
+  word: string;
+  total: number;
 }
 export interface MapRing {
   key: string;

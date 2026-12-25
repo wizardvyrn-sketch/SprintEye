@@ -31,7 +31,8 @@ public sealed class VUnit(string file, string name, int start, int end, string k
 }
 
 /// <summary>対象のソース（読むだけ）: root からの相対のパス（'/' 区切り）→ 行。.cs（記号のあるもの）と .html。csproj は AssemblyName の対応に使う。</summary>
-public sealed record VerifySource(IReadOnlyDictionary<string, string[]> Files, IReadOnlyDictionary<string, string> CsprojTexts);
+/// <param name="FunctionlessCs">0.90A: プロジェクトの中の、解析の記号が無く、関数も書いていない C# のファイル（定数・記録の型だけ）。解析の後にできたファイルと分ける。</param>
+public sealed record VerifySource(IReadOnlyDictionary<string, string[]> Files, IReadOnlyDictionary<string, string> CsprojTexts, IReadOnlySet<string>? FunctionlessCs = null);
 
 /// <summary>確認点（状態・操作・禁止・出来事・ダイアログの扱い・制約・一致）。Units は結び付いた部品と根拠。</summary>
 public sealed class VPoint(string key, string kind, string terminal)
@@ -59,8 +60,11 @@ public sealed record RunRecord(string Run, string Verdict, string Start);
 
 /// <summary>変更: 部品の ID か、ファイルと行（"file:line"）。Fuzzy は「ファイル|関数名」を型.関数名に当てる（履歴から）。At は変更の日（古いの判定）。</summary>
 /// <param name="Removed">0.70A: 消した行（差分の <c>-</c> の行）の文字列と、それがあった場所（今の版の "file:line"）。道具の変更を機能で絞るのにだけ使う（出力・ログには出さない）。</param>
+/// <param name="Files">0.90A: 行で表せない変更のファイル（消したファイル）。判断できない変更かどうかだけに使う。</param>
+/// <param name="VersionOnly">0.90A: 版番号の更新だけのファイル（差分から）。判断できない変更に数えない。</param>
 public sealed record VerifyChange(string Key, string Title, IReadOnlyList<string> Units, IReadOnlyList<string>? Lines = null, string? At = null, bool Fuzzy = false,
-    IReadOnlyList<VerifyRemovedLine>? Removed = null);
+    IReadOnlyList<VerifyRemovedLine>? Removed = null, IReadOnlyList<string>? Files = null,
+    IReadOnlyList<string>? VersionOnly = null);
 
 /// <summary>消した行: 今の版での場所（"file:line"）と、消した文字列。</summary>
 /// <param name="Paired">変えた行（書き換え）: At の行の前の姿。false は消しただけの行（At はその前後の行。それだけで 1 つの変更として数える）。</param>
@@ -68,9 +72,14 @@ public sealed record VerifyRemovedLine(string At, string Text, bool Paired = fal
 
 public sealed record VerifyFinding(string Kind, string? Point, string? Scenario, string Detail);
 
+/// <param name="Fallback">0.90A: 判断できない変更があるとき、代わりに流す全シナリオ（定義で skip のものを除く）。無ければ null。</param>
 public sealed record VerifyAssessment(string Key, string Title, IReadOnlyList<string> Units, int AffectedUnits, IReadOnlyList<string> AffectedPoints,
     IReadOnlyList<string> DirectPoints, IReadOnlyList<string> Plan, IReadOnlyList<string> MinCover, IReadOnlyList<string> RunsButNotObserve,
-    IReadOnlyList<string> Excess, IReadOnlyList<VerifyFinding> Findings, IReadOnlyList<string>? ManualOnly = null);
+    IReadOnlyList<string> Excess, IReadOnlyList<VerifyFinding> Findings, IReadOnlyList<string>? ManualOnly = null, IReadOnlyList<string>? Fallback = null)
+{
+    /// <summary>流すよう勧めるシナリオ（判断できない変更があれば全部、無ければ絞った結果）。</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<string> Advised => Fallback ?? Plan;
+}
 
 public sealed record VerifyStats(int Units, int Edges, int CrossKindsCount, IReadOnlyList<string> CrossKinds, int Elements, int ElementsLinked, int ElementsSure,
     int Events, int EventsLinked, int Points, int PointsLinked, IReadOnlyDictionary<string, int> PointsByKind, IReadOnlyList<string> Unlinked);
@@ -89,6 +98,10 @@ public sealed class VerifyModel
     /// <summary>0.69A: 道具モードで、試験する側の道具（StateScope 自身）の部品 → その部品が動くアダプタ（null = どのシナリオでも動く）。空なら道具モードでない。</summary>
     public IReadOnlyDictionary<VUnit, string?> Harness { get; init; } = new Dictionary<VUnit, string?>();
     public required IReadOnlyDictionary<string, string[]> Lines { get; init; }
+    /// <summary>0.90A: 端末のプログラムのソースのフォルダと、フォルダの分からない端末（判断できない変更の判定に使う）。</summary>
+    public IReadOnlyList<string> TerminalDirs { get; init; } = [];
+    public IReadOnlyList<string> UnlocatedTerminals { get; init; } = [];
+    public IReadOnlySet<string> FunctionlessCs { get; init; } = new HashSet<string>();
     /// <summary>0.84A: 単体テストの届き方（テストの関数が無ければ <see cref="TestReach.None"/>）。</summary>
     public TestReach Tests { get; init; } = TestReach.None;
     /// <summary>0.85A: C# 以外の言語（Java・Kotlin）の関数（照合の辺には入れない）と、言語の境目の推定の結び付き。</summary>
@@ -660,6 +673,24 @@ public static partial class VerifyEngine
 
     // ---------------------------------------------------------------- 4. 確認点とシナリオ
 
+    public const string NeverPoint = "起きてはいけない組み合わせ";
+
+    /// <summary>never の規則が見る端末（値・状態・出来事）。</summary>
+    static IEnumerable<string> NeverTerminals(JsonNode nv) => Arr(nv["refs"]).Select(S).Concat((nv["states"] as JsonObject ?? []).Select(p => p.Key + ".")).Concat(Sn(nv["event"]) is { } e ? [e] : []).Select(r => r.Split('.')[0]).Distinct();
+
+    /// <summary>
+    /// 0.89A [仮案-79]: StateScope 1.64A の HTTP の確認が呼ぶサーバーの入口（<c>Main:MapPost /api/…</c>）。経路の <c>{番号}</c> はどの文字にも、確認の URL の <c>${変数}</c> はどの経路の部分にも合う。
+    /// </summary>
+    public static List<VUnit> HttpCheckUnits(JsonNode http, IReadOnlyList<VUnit> units)
+    {
+        string[] Parts(string p) => Uri.UnescapeDataString(p).Trim('/').Split('/');
+        var want = Parts(S(http["urlPath"])); var method = S(http["method"]);
+        return units.Where(u => Regex.Match(u.Name, @"^Main:Map(\w+)\s+(\S+)") is { Success: true } m
+            && (m.Groups[1].Value.Equals(method, StringComparison.OrdinalIgnoreCase) || (method == "HEAD" && m.Groups[1].Value == "Get"))
+            && Parts(m.Groups[2].Value) is var have && have.Length == want.Length
+            && have.Zip(want).All(x => x.First.StartsWith('{') || x.Second.Contains("${") || x.First.Equals(x.Second, StringComparison.OrdinalIgnoreCase))).ToList();
+    }
+
     public static Dictionary<string, VPoint> BuildPoints(JsonNode index, Dictionary<(string, string), Dictionary<VUnit, string>> el,
         Dictionary<(string, string), Dictionary<VUnit, string>> ev, Dictionary<(string, string), Dictionary<VUnit, string>> data)
     {
@@ -731,6 +762,21 @@ public static partial class VerifyEngine
             }
             pts[p.Key] = p;
         }
+        // 0.89A [仮案-79]: StateScope 1.65A の never（端末をまたぐ、起きてはいけない組み合わせ）。ふだん効かせない規則（off）は確認点にしない
+        foreach (var nv in Arr(index["never"]).Where(x => x["off"] is null))
+        {
+            var p = new VPoint($"never:{S(nv["name"])}", NeverPoint, "") { Agreement = nv };
+            foreach (var r in Arr(nv["refs"]).Select(S).Where(r => r.Contains('.')))
+            {
+                var i = r.IndexOf('.');
+                Fill(p, r[..i], [r[(i + 1)..]]);
+            }
+            foreach (var (t, s) in nv["states"] as JsonObject ?? [])
+                foreach (var (u, w) in pts.GetValueOrDefault($"state:{t}.{S(s)}")?.Units ?? []) p.Units[u] = w;
+            if (Sn(nv["event"]) is { } nev && nev.IndexOf('.') is > 0 and var nd)
+                foreach (var (u, w) in ev.GetValueOrDefault((nev[..nd], nev[(nd + 1)..])) ?? []) p.Units[u] = w;
+            pts[p.Key] = p;
+        }
         foreach (var sc in Arr(index["scenarios"]))
             foreach (var st in Arr(sc["steps"]))
                 foreach (var op in Arr(st["ops"])) Op(S(st["on"]), S(op["element"]), S(op["kind"]));
@@ -767,7 +813,8 @@ public static partial class VerifyEngine
     }
 
     public static Dictionary<string, VScenario> ScenarioViews(JsonNode index, Dictionary<string, VPoint> pts, Dictionary<(string, string), Dictionary<VUnit, string>> el,
-        Dictionary<string, HashSet<VUnit>> entries, Dictionary<VUnit, HashSet<VUnit>> edges, IReadOnlyDictionary<VUnit, string?>? harness = null, IReadOnlyDictionary<VUnit, HashSet<VUnit>>? renderParents = null)
+        Dictionary<string, HashSet<VUnit>> entries, Dictionary<VUnit, HashSet<VUnit>> edges, IReadOnlyDictionary<VUnit, string?>? harness = null, IReadOnlyDictionary<VUnit, HashSet<VUnit>>? renderParents = null,
+        IReadOnlyList<VUnit>? units = null)
     {
         var outViews = new Dictionary<string, VScenario>(StringComparer.Ordinal);
         var termOf = Arr(index["terminals"]).ToDictionary(t => S(t["name"]), StringComparer.Ordinal);
@@ -776,6 +823,10 @@ public static partial class VerifyEngine
             var launched = Arr(sc["launch"]).Select(S).ToHashSet(StringComparer.Ordinal);
             var starts = new HashSet<VUnit>();
             foreach (var tn in launched) starts.UnionWith(entries.GetValueOrDefault(tn) ?? []);
+            // 0.89A: データ源（adapter: http）の端末は、起動している間その URL を GET し続ける → その入口は動く
+            foreach (var tn in launched)
+                if (termOf.TryGetValue(tn, out var ht) && S(ht["adapter"]) == "http" && Sn(ht["http"]?["urlPath"]) is { } up)
+                    starts.UnionWith(HttpCheckUnits(new JsonObject { ["method"] = "GET", ["urlPath"] = up }, units ?? []));
             var operated = new HashSet<(string, string, string)>();
             var reached = new HashSet<(string, string)>();
             foreach (var st in Arr(sc["steps"]))
@@ -785,6 +836,7 @@ public static partial class VerifyEngine
                     operated.Add((S(st["on"]), S(op["element"]), S(op["kind"])));
                     starts.UnionWith((el.GetValueOrDefault((S(st["on"]), S(op["element"]))) ?? []).Keys);
                 }
+                if (st["check"]?["http"] is { } hc) starts.UnionWith(HttpCheckUnits(hc, units ?? []));   // 0.89A: 確認がサーバーの入口を動かす
                 if (st["reach"] is { } r)
                 {
                     reached.Add((S(r["terminal"]), S(r["state"])));
@@ -825,6 +877,17 @@ public static partial class VerifyEngine
             foreach (var st in Arr(sc["steps"]))
                 if (st["check"] is { } ck)
                 {
+                    // 0.89A [仮案-79]: HTTP の確認は、呼ぶ先のサーバーの入口が分かればそこだけに結ぶ。分からなければスクリプトと同じ（推定）
+                    if (ck["http"] is { } hc)
+                    {
+                        var hp = new VPoint($"check:{S(sc["id"])}.{S(st["path"])}:{S(hc["method"])} {Uri.UnescapeDataString(S(hc["urlPath"]))}", "確認", "host");
+                        var routes = HttpCheckUnits(hc, units ?? []);
+                        foreach (var u in routes) hp.Units[u] = "HTTP の確認が呼ぶ入口（確実）";
+                        if (routes.Count == 0) foreach (var u in runs) hp.Units[u] = "HTTP の確認（呼ぶ入口がソースに見つからない。推定: シナリオが実行する部品すべて）";
+                        pts[hp.Key] = hp;
+                        checkKeys.Add(hp.Key);
+                        continue;
+                    }
                     var key = $"check:{S(sc["id"])}.{S(st["path"])}:{S(ck["command"])}";
                     var cp = new VPoint(key, "確認", "host");
                     foreach (var u in runs) cp.Units[u] = $"スクリプトの確認 {S(ck["command"])}（推定: シナリオが実行する部品すべて）";
@@ -858,6 +921,7 @@ public static partial class VerifyEngine
                         else if ((w["changes"] is not null || w["adds"] is not null || w["removes"] is not null) && hitsRuns) observed.Add(k);
                         break;
                     }
+                    case NeverPoint when hitsRuns && NeverTerminals(p.Agreement!).All(launched.Contains): observed.Add(k); break;
                     case "一致" when hitsRuns && Arr(p.Agreement!["refs"]).Select(S).All(r => launched.Contains(r.Split('.')[0])): observed.Add(k); break;
                     default:
                         if (p.Always && launched.Contains(p.Terminal)) observed.Add(k);
@@ -897,7 +961,7 @@ public static partial class VerifyEngine
         var pts = BuildPoints(index, el, ev, data);
         var entries = EntryUnits(index, units, tdirs, graph);
         var harness = HarnessUnits(units, harnessDirs ?? [], Arr(index["terminals"]).Select(t => S(t["adapter"])).Distinct().ToList());
-        var views = ScenarioViews(index, pts, el, entries, edges, harness, TsRenderParents(units, lines));
+        var views = ScenarioViews(index, pts, el, entries, edges, harness, TsRenderParents(units, lines), units);
 
         // 統計（試作と同じ数え方: 写しの端末〔like〕の要素は数えない、禁止・ダイアログの扱いは結び付きが無くても見る確認点として数える）
         var allElements = Arr(index["terminals"]).Where(t => Sn(t["like"]) is null).SelectMany(t => Arr(t["elements"]).Select(e => (S(t["name"]), S(e["key"])))).ToList();
@@ -911,6 +975,7 @@ public static partial class VerifyEngine
             pts.Values.Where(p => p.Units.Count > 0 || p.Always).GroupBy(p => p.Kind).OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count()),
             allElements.Where(k => !linked.Contains(k)).Select(k => $"{k.Item1}.{k.Item2}").Order(StringComparer.Ordinal).ToList());
         return new VerifyModel { Harness = harness, Units = units, Edges = edges, EdgeWhy = why, Points = pts, Scenarios = views, Entries = entries, ElementLinks = el, Stats = stats, Lines = lines,
+            TerminalDirs = [.. tdirs.Values.OfType<string>().Distinct(StringComparer.Ordinal)], UnlocatedTerminals = UnlocatedTerminals(index, tdirs), FunctionlessCs = src.FunctionlessCs ?? new HashSet<string>(),
             Tests = ComputeTestReach(units, edges, why, lines), OtherUnits = others, CrossLinks = CrossLanguageLinks(units, others, lines) };
     }
 
@@ -1075,9 +1140,14 @@ public static partial class VerifyEngine
             // 道具の変更は、それを動かすシナリオ（機能で絞った後）の判定のどれにも効きうる: そのシナリオが見る確認点を全部「影響する」に
             // （絞る前のシナリオの確認点を入れると、外したシナリオだけが見る確認点が「シナリオなし」に並ぶ。0.69A の見直しで直した）
             foreach (var s in executes) affected.UnionWith(m.Scenarios[s].Observed);
-        if (affected.Count == 0) findings.Insert(0, new("確認点なし", null, null, "変えた部品・その呼び出し元・通知先のどれにも確認点が結び付かない"));
-        else if (direct.Count == 0 && !toolChange) findings.Insert(0, new("確認点なし（直接）", null, null, "変えた部品に直接結び付く確認点は無い（呼び出し元・通知先の確認点で間接に見る）"));
-        if (c.Count > 0 && executes.Count == 0) findings.Add(new("実行するシナリオなし", null, null, "変えた部品を実行するシナリオが無い（定義に端末が無い・操作がその処理に届かない）"));
+        // 0.90A [仮案-80]: 読めない・結び付けられない変更は「無い」と言わず、判断できないとして全シナリオを勧める
+        var undecided = UndecidedReasons(m, ch, c, otherChanged, affected.Count > 0 || executes.Count > 0);
+        // 結び付きが 1 つも無いのが判断できないためなら、「確認点なし」「実行するシナリオなし」（= 確認が足りない）とは言わない
+        bool unlinkable = undecided.Count > 0 && affected.Count == 0 && executes.Count == 0;
+        if (affected.Count == 0 && !unlinkable) findings.Insert(0, new("確認点なし", null, null, "変えた部品・その呼び出し元・通知先のどれにも確認点が結び付かない"));
+        else if (affected.Count > 0 && direct.Count == 0 && !toolChange) findings.Insert(0, new("確認点なし（直接）", null, null, "変えた部品に直接結び付く確認点は無い（呼び出し元・通知先の確認点で間接に見る）"));
+        if (c.Count > 0 && executes.Count == 0 && !unlinkable) findings.Add(new("実行するシナリオなし", null, null, "変えた部品を実行するシナリオが無い（定義に端末が無い・操作がその処理に届かない）"));
+        findings.InsertRange(0, undecided.Select(r => new VerifyFinding(UndecidedKind, null, null, r)));
         if (TestReachFinding(m.Tests, c, m.Lines) is { } tf) findings.Add(tf);   // 0.84A
         if (CrossLangFinding(m, c.Concat(otherChanged)) is { } xf) findings.Add(xf);   // 0.85A
         var observing = executes.Where(s => m.Scenarios[s].Observed.Overlaps(affected)).ToList();
@@ -1087,7 +1157,7 @@ public static partial class VerifyEngine
         var runsOnly = executes.Except(observing).Order(StringComparer.Ordinal).ToList();
         var covered = plan.SelectMany(s => m.Scenarios[s].Observed.Where(affected.Contains)).ToHashSet(StringComparer.Ordinal);
         foreach (var k in affected.Except(covered).Order(StringComparer.Ordinal))
-            if (m.Points[k].Kind is "状態" or "制約" or "出来事" or "一致")
+            if (m.Points[k].Kind is "状態" or "制約" or "出来事" or "一致" or NeverPoint)
                 findings.Add(new("シナリオなし", k, null, "影響する確認点を、変更を実行するどのシナリオも見ない"));
         foreach (var s in plan)
         {
@@ -1101,7 +1171,8 @@ public static partial class VerifyEngine
             if (miss.Count > 0) findings.Add(new("通っていない（確認点）", null, s, string.Join(", ", miss.Take(6))));
         }
         findings.AddRange(TimingFindings(m, c.Concat(otherChanged), plan, runs, ch.At));   // 0.87A [仮案-75]・[仮案-76]
-        var excess = m.Scenarios.Keys.Except(plan).Except(manualOnly).Order(StringComparer.Ordinal).ToList();
+        IReadOnlyList<string>? fallback = undecided.Count == 0 ? null : [.. m.Scenarios.Where(s => !s.Value.Skip).Select(s => s.Key).Order(StringComparer.Ordinal)];
+        var excess = fallback is not null ? [] : m.Scenarios.Keys.Except(plan).Except(manualOnly).Order(StringComparer.Ordinal).ToList();
         var need = new HashSet<string>(covered, StringComparer.Ordinal);
         var cover = new List<string>();
         while (need.Count > 0)
@@ -1113,6 +1184,6 @@ public static partial class VerifyEngine
             need.ExceptWith(gain);
         }
         return new VerifyAssessment(ch.Key, ch.Title, c.Select(u => u.Id).Order(StringComparer.Ordinal).ToList(), a.Count, affected.Order(StringComparer.Ordinal).ToList(),
-            direct.Order(StringComparer.Ordinal).ToList(), plan, cover, runsOnly, excess, findings, manualOnly);
+            direct.Order(StringComparer.Ordinal).ToList(), plan, cover, runsOnly, excess, findings, manualOnly, fallback);
     }
 }

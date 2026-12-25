@@ -64,6 +64,61 @@ public class ImpactTests
     }
 
     [Fact]
+    public void Test_functions_keep_their_rank_but_do_not_use_the_budget()
+    {
+        // 製品 20（うち 3 つが語を持つ）＋テスト 20（全部が語を持ち、順位は上）。予算は 40 の 20% = 8
+        var prod = Enumerable.Range(0, 20).Select(i => Fn("P" + i, file: $"src/p{i}.cs", container: "T:P" + i, terms: i < 3 ? "resume" : "x"));
+        AnalysisSymbol T(int i, string project = "App.Tests", string file = "tests/t.cs", string terms = "fact resume") => Fn("ResumeT" + i, file: file, container: "T:T", terms: terms) with { Project = project };
+        var g = G(prod.Concat(Enumerable.Range(0, 20).Select(i => T(i))).Append(Fn("FarTest", file: "tests/far.cs", container: "T:Far", terms: "fact x") with { Project = "App.Tests" }));
+        var r = ImpactEngine.Rank(g, Kw("resume"));
+        Assert.Equal(8, r.Candidates.Count());
+        Assert.DoesNotContain(r.Candidates, c => c.IsTest);
+        Assert.Equal(r.CutScore, r.Candidates.Last().Score);
+        Assert.True(r.Ranked[0].IsTest);                                   // 順位そのものは変えない
+        Assert.DoesNotContain(r.Tests, c => c.Symbol.Symbol.EndsWith(".FarTest"));   // 関係の薄いテストは出さない
+        Assert.Equal(20, r.Tests.Count());                                 // 別の欄に出す
+        var old = ImpactEngine.Rank(g, Kw("resume"), withTests: true);
+        Assert.Equal(r.Ranked.Select(c => (c.Symbol.Symbol, c.Score)), old.Ranked.Select(c => (c.Symbol.Symbol, c.Score)));
+        Assert.Equal(8, old.Candidates.Count(c => c.IsTest));
+        // 起点がテストの関数だけ（テストを直す変更）なら、テストも席に入れる
+        Assert.Contains(ImpactEngine.Rank(g, new ImpactStart([], ["ResumeT1"], [])).Candidates, c => c.IsTest);
+    }
+
+    [Fact]
+    public void Tests_below_the_budget_border_are_not_listed()
+    {
+        // 14 関数の 20% = 3 席。語を名前に持つ製品 3 つで埋まり、境界の点は高い。配線だけの点のテストは境界より下
+        var g = G(Enumerable.Range(0, 12).Select(i => Fn((i < 3 ? "Resume" : "P") + i, file: $"src/p{i}.cs", container: "T:P" + i, terms: "x"))
+            .Append(Fn("ResumeWorks", file: "tests/a.cs", container: "T:A", terms: "fact") with { Project = "App.Tests" })
+            .Append(Fn("Far", file: "tests/b.cs", container: "T:B", terms: "fact", wire: true) with { Project = "App.Tests" }));
+        var r = ImpactEngine.Rank(g, Kw("resume"));
+        Assert.True(Get(r, "Far").Score is > 0 && Get(r, "Far").Score < r.CutScore);
+        Assert.Equal(["M:N.A.ResumeWorks"], r.Tests.Select(c => c.Symbol.Symbol));
+    }
+
+    [Theory]
+    [InlineData("App.Tests", "x/t.cs", "x", true)]
+    [InlineData("AppUnitTest", "x/t.cs", "x", false)]                       // 語の切れ目が無い名前は決めつけない
+    [InlineData("App.Contest", "x/t.cs", "x", false)]
+    [InlineData("App.IntegrationTests", "x/t.cs", "x", true)]
+    [InlineData("Checks", "tests/Checks/t.cs", "x", true)]
+    [InlineData("Checks", "src/latest/t.cs", "x", false)]
+    [InlineData("Checks", "src/t.cs", "fact public void", true)]
+    public void Test_projects_are_told_by_name_folder_or_attributes(string project, string file, string terms, bool expected) =>
+        Assert.Equal(expected, ImpactEngine.TestProjects([Fn("A", file: file, terms: terms) with { Project = project }]).Count == 1);
+
+    [Fact]
+    public void Functions_that_handle_the_word_but_miss_the_budget_are_listed()
+    {
+        // 語を本文に持つ孤立した関数が、共変更の強いファイルに押し出される
+        var fns = Enumerable.Range(0, 40).Select(i => Fn("Hot" + i, file: "hot.cs", container: "T:H", terms: "x")).Append(Fn("Reader", file: "r.cs", container: "T:R", terms: "itemname"))
+            .Append(Fn("ReaderTest", file: "tests/r.cs", container: "T:RT", terms: "fact itemname") with { Project = "App.Tests" }).ToList();
+        var r = ImpactEngine.Rank(G(fns), Kw("itemname"), cochange: _ => new Dictionary<string, double> { ["hot.cs"] = 2 });
+        Assert.False(Get(r, "Reader").InBudget);
+        Assert.Equal(["M:N.A.Reader"], r.StartsOutside.Select(c => c.Symbol.Symbol));
+    }
+
+    [Fact]
     public void Budget_is_twenty_percent_capped_at_sixty_and_ties_break_by_a_name_independent_hash()
     {
         Assert.Equal(3, ImpactEngine.Budget(15));
@@ -168,6 +223,22 @@ public class StartAdvisorTests
         var (proposed, cands, nomatch, broad) = StartAdvisor.Propose(Graph(fns), "common rare mid absent the");
         Assert.Equal(["rare", "mid"], proposed.Select(p => p.Word));   // 1 件・2 件の順。common は 30 件で広すぎる
         Assert.Equal((4, 1, 1), (cands, nomatch, broad));              // the は除く語
+    }
+
+    /// <summary>0.91A [仮案-81]: 広すぎる語には、その語に合う型の名前で 25 件以下に収まるものを挙げる。</summary>
+    [Fact]
+    public void A_too_broad_word_gets_type_names_that_are_narrow_enough()
+    {
+        static AnalysisSymbol F(string type, string name, string terms) => new($"M:N.{type}.{name}", "関数", "p", "a.cs", "T:" + type, "v1:000000000000", null, null, null, Terms: terms);
+        var g = new AnalysisGraph([
+            .. Enumerable.Range(0, 30).Select(i => F("CheckAll", "M" + i, "x")),        // 語を名前に含むが、それ自体が広すぎる
+            .. Enumerable.Range(0, 3).Select(i => F("CheckRule", "R" + i, "x")),
+            .. Enumerable.Range(0, 5).Select(i => F("Runner", "S" + i, "check")),       // 本文で合う
+            F("CheckOne", "Only", "x"), F("Other", "Z", "nothing")], [], [], [], []);
+        var hit = StartAdvisor.Hits(g, "check");
+        Assert.True(hit.Total > StartAdvisor.TooBroad);
+        Assert.Equal([("CheckRule", 3), ("CheckOne", 1), ("Runner", 5)], StartAdvisor.Narrower(g, hit).Select(h => (h.Word, h.Total)));
+        Assert.Empty(StartAdvisor.Narrower(g, StartAdvisor.Hits(g, "rule")));            // 広すぎない語には出さない（CheckRule に合うが 3 件）
     }
 }
 

@@ -16,8 +16,8 @@ public sealed class ImpactRunException(string code, string message, bool noMatch
     public bool NoMatch { get; } = noMatch;
 }
 
-/// <summary>洗い出しの実行の設定（CLI の <c>--comments</c>・<c>--no-cochange</c>・<c>--at</c>）。</summary>
-public sealed record ImpactRunOptions(bool Comments = false, bool NoCochange = false, string? At = null);
+/// <summary>洗い出しの実行の設定（CLI の <c>--comments</c>・<c>--no-cochange</c>・<c>--at</c>・<c>--with-tests</c>）。</summary>
+public sealed record ImpactRunOptions(bool Comments = false, bool NoCochange = false, string? At = null, bool WithTests = false);
 
 /// <summary>変更要求に記録した 1 回の洗い出しの結果。</summary>
 public sealed record ImpactRunOutcome(long Run, int Total, int Budget, int Stored, string Level, string Root, string CochangeNote);
@@ -100,9 +100,9 @@ public static class ImpactRunner
         }
 
         var w = ImpactWeights.Default;
-        var prm = ImpactOps.ParamsDigest("default/1", ("name", w.Name.ToString()), ("body", w.Body.ToString()), ("graph", w.Graph.ToString()), ("tp", w.Tp.ToString()), ("fl", w.Fl.ToString()),
+        var prm = ImpactOps.ParamsDigest("default/2", ("name", w.Name.ToString()), ("body", w.Body.ToString()), ("graph", w.Graph.ToString()), ("tp", w.Tp.ToString()), ("fl", w.Fl.ToString()),
             ("data", w.Data.ToString()), ("types", w.Types.ToString()), ("hub", w.Hub.ToString()), ("wire", w.Wire.ToString()), ("cc", w.Cc.ToString()),
-            ("budget", "20%/60"), ("maxdist", ImpactEngine.MaxDistance.ToString()), ("hubdeg", ImpactEngine.HubInDegree.ToString()), ("comments", o.Comments.ToString()), ("cochange", (!o.NoCochange).ToString()));
+            ("budget", "20%/60"), ("maxdist", ImpactEngine.MaxDistance.ToString()), ("hubdeg", ImpactEngine.HubInDegree.ToString()), ("comments", o.Comments.ToString()), ("cochange", (!o.NoCochange).ToString()), ("tests", o.WithTests ? "in" : "apart"));   // default/2（0.89A）: テストの関数は予算の席を使わない
         var level = Jp.TryParse<InputLevel>(st.Level, out var lv) ? lv : InputLevel.Poor;
         var missing = new List<string>();
         if (st.InputJson is { } ij)
@@ -111,7 +111,7 @@ public static class ImpactRunner
         var vcs = Jp.TryParse<Vcs>(st.Vcs, out var vv) ? vv : Vcs.None;
         var positive = res.Ranked.Count(x => x.Score > 0);
         var rec = new ImpactOps.RunRecord(starts, new SourceVersion(rootName, vcs, st.Rev, st.Dirty, st.Tree), new AnalyzerInfo(st.AnalyzerId, st.AnalyzerVersion, null),
-            new RulesInfo("default/1", prm), new InputInfo(level, st.Calls, st.Unresolved, missing),
+            new RulesInfo("default/2", prm), new InputInfo(level, st.Calls, st.Unresolved, missing),
             new ResultInfo(positive, res.Budget, ImpactOps.Digest(res.Candidates.Select(x => x.Symbol.Symbol))),
             ReplaceStarts: replaceStarts ?? fixedStarts is null);   // 人が起点を指定した実行は、変更要求の起点も置き換える [仮案-67]
         var run = ImpactOps.RecordRun(session, crId, rec);

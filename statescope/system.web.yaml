@@ -1,0 +1,26 @@
+# The same screens / model / scenarios as system.yaml, run in a browser on Linux (0.91A, needs StateScope 1.69A).
+# usage: python3 scripts/statescope-web.py --statescope <StateScope source>   (tools/TraceLoop.WebHost/README.md)
+#        = statescope run statescope --system system.web.yaml, with the page server and the agent started and stopped.
+# The page is the product's UI (ui/dist) on the real bridge; the WPF window, WebView2 and UI Automation are only
+# checked by system.yaml on Windows. The server puts the demo ledger in runs/demo-ledger (setup.launchWith is for the window).
+schema: 1
+name: traceloop-web
+tokenFile: secrets/agent.token
+
+agents:
+  local: { address: "127.0.0.1:7731" }
+
+terminals:
+  app:
+    agent: local
+    adapter: web
+    role: TraceLoop UI in a browser on the real bridge (tools/TraceLoop.WebHost)
+    launch: { url: "http://localhost:5098/index.html?lang=ja", browser: chromium, headless: true, locale: ja-JP, ready: 30s }
+
+commands:                                 # same names and meaning as in system.yaml, for sh
+  ledger-valid:
+    run: 'dotnet ../src/TraceLoop.Cli/bin/Release/net10.0/trace.dll check --ledger runs/demo-ledger'
+    timeout: 60s
+  item-numbered:
+    run: 'sh checks/item-numbered.sh'
+    timeout: 15s

@@ -120,7 +120,9 @@ public static partial class VerifyDiff
     /// <summary>差分のファイルを照合の変更にする。部品になる行だけでなく全部の行を渡す（部品に当てるのは照合の側）。</summary>
     public static VerifyChange ToChange(string key, string title, string? at, IReadOnlyList<DiffFile> files) =>
         new(key, title, [], files.Where(f => !f.Deleted).SelectMany(f => f.Lines.Select(l => $"{f.Path}:{l}")).ToList(), at,
-            Removed: files.Where(f => !f.Deleted).SelectMany(f => f.Removed).ToList());
+            Removed: files.Where(f => !f.Deleted).SelectMany(f => f.Removed).ToList(),
+            Files: files.Where(f => f.Deleted && !f.Path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)).Select(f => f.Path).ToList(),   // 消した C# は、呼び出し元の変更で見える
+            VersionOnly: files.Where(f => f.Trivial == TrivialKind.VersionOnly).Select(f => f.Path).ToList());
 
     /// <summary>
     /// git で差分を読む（読むだけ）。版の形: 空（作業中の変更 = HEAD と作業ツリー。管理の外の新しいファイルも）、<c>A</c>（A と作業ツリー）、

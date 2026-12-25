@@ -15,7 +15,7 @@ expect yaml.C2611_002.analysis_runs.0.run == 1
 expect yaml.C2611_002.analysis_runs.0.input.level == 良好
 expect yaml.C2611_002.analysis_runs.0.result.shown == 3
 expect yaml.C2611_002.analysis_runs.0.source.root == app
-expect yaml.C2611_002.analysis_runs.0.rules.profile == default/1
+expect yaml.C2611_002.analysis_runs.0.rules.profile == default/2
 expect yaml.C2611_002.history.1.field == status
 screen C2611_002
 expect out ~= 候補 3 件のうち決定済み 0 件・未決 3 件

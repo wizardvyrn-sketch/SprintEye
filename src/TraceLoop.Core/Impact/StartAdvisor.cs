@@ -41,6 +41,28 @@ public static partial class StartAdvisor
         return new WordHit(word, name, body, name + body, samples);
     }
 
+    /// <summary>
+    /// 広すぎる語の代わりに使える語（0.91A [仮案-81]）: その語に合う関数を持つ型の名前のうち、型の名前だけで 1〜25 件に収まるもの。最大 4 つ、
+    /// 名前に語を含む型を先に、合う関数の多い順（同数は名前の順）。広すぎない語・合う型が無い語では空。機械の提案で、起点には入れない。
+    /// </summary>
+    public static IReadOnlyList<WordHit> Narrower(AnalysisGraph g, WordHit broad)
+    {
+        if (broad.Total <= TooBroad) return [];
+        var lw = broad.Word.ToLowerInvariant();
+        var types = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var s in Universe(g))
+        {
+            var sn = ImpactEngine.ShortName(s.Symbol);
+            int dot = sn.IndexOf('.');
+            if (dot <= 0 || !(sn.Contains(broad.Word, StringComparison.OrdinalIgnoreCase) || (s.Terms?.Contains(lw, StringComparison.Ordinal) ?? false))) continue;
+            types[sn[..dot]] = types.GetValueOrDefault(sn[..dot]) + 1;
+        }
+        // 語としても収まるかを数え直す（型の名前が、ほかの型の名前や本文にも出ることがある）。数え直しは多くて 40 型
+        return [.. types.Where(p => !p.Key.Equals(broad.Word, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(p => p.Key.Contains(broad.Word, StringComparison.OrdinalIgnoreCase)).ThenByDescending(p => p.Value).ThenBy(p => p.Key, StringComparer.Ordinal)
+            .Take(40).Select(p => Hits(g, p.Key)).Where(h => h.Total is >= 1 and <= TooBroad).Take(4)];
+    }
+
     [GeneratedRegex(@"[A-Za-z][A-Za-z0-9]{2,}|[一-鿿゠-ヿー]{2,}")]
     private static partial Regex WordRx();
 

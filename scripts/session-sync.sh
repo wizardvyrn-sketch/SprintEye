@@ -30,7 +30,8 @@ fi
 behind="$(git rev-list --count "HEAD..$upstream" 2>/dev/null || echo 0)"
 ahead="$(git rev-list --count "$upstream..HEAD" 2>/dev/null || echo 0)"
 dirty="$(git status --porcelain 2>/dev/null | grep -v '^??' | head -n1)"
-version() { grep -E '^\| [0-9]+\.[0-9]+[A-Z]' docs/Version.md 2>/dev/null | tail -n1 | cut -d'|' -f2 | tr -d ' '; }
+# 表の行は時系列の順に並ばない（新しい行を途中に足すことがある）ので、番号の大きい方を採る
+version() { grep -E '^\| [0-9]+\.[0-9]+[A-Z]' docs/Version.md 2>/dev/null | cut -d'|' -f2 | tr -d ' ' | sort -V | tail -n1; }
 
 echo "[sync] branch=$branch upstream=$upstream behind=$behind ahead=$ahead"
 if [ "$behind" -gt 0 ] && [ "$ahead" -eq 0 ] && [ -z "$dirty" ]; then

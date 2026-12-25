@@ -24,14 +24,20 @@ public sealed record ImpactStart(IReadOnlyList<string> Keywords, IReadOnlyList<s
 
 /// <summary>順位づけた 1 件。<see cref="Contributions"/> は信号ごとの寄与（score はその和）。</summary>
 public sealed record ImpactCandidate(AnalysisSymbol Symbol, int Rank, double Score, IReadOnlyDictionary<string, double> Contributions,
-    int Dist, double Data, double Types, double Cc, bool NameHit, bool BodyHit, bool Wire, bool Hub, bool InBudget);
+    int Dist, double Data, double Types, double Cc, bool NameHit, bool BodyHit, bool Wire, bool Hub, bool InBudget, bool IsTest = false);
 
 public sealed record ImpactResult(int Total, int Budget, int NameStarts, int AllStarts, IReadOnlyList<string> StartFiles, IReadOnlyList<ImpactCandidate> Ranked, double CutScore)
 {
     public IEnumerable<ImpactCandidate> Candidates => Ranked.Where(c => c.InBudget);
+
+    /// <summary>0.89A [仮案-78]: 予算の境界より上にあるテストの関数（予算の席は使わない。変更を確かめる場所・直すかもしれないテスト）。順位の順。</summary>
+    public IEnumerable<ImpactCandidate> Tests => Ranked.Where(c => c.IsTest && !c.InBudget && c.Score > 0 && c.Score >= CutScore);
+
+    /// <summary>0.89A: 起点の語を名前か本文に持つのに、予算に入らなかった製品の関数。順位の順（順位は変えず、見落とさないように別に出す）。</summary>
+    public IEnumerable<ImpactCandidate> StartsOutside => Ranked.Where(c => (c.NameHit || c.BodyHit) && !c.InBudget && !c.IsTest);
 }
 
-public static class ImpactEngine
+public static partial class ImpactEngine
 {
     public const double HubInDegree = 12;
     public const int MaxDistance = 3;
@@ -56,6 +62,18 @@ public static class ImpactEngine
     /// <summary>予算 = 全体の 20% かつ 60 件以下（U-07-3 の目安。振り分けられる件数の上限）。</summary>
     public static int Budget(int total) => Math.Min((int)(total * 0.2), 60);
 
+    [System.Text.RegularExpressions.GeneratedRegex(@"(^|[._-])(Unit|Integration|E2E)?Tests?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)] private static partial System.Text.RegularExpressions.Regex TestName();
+
+    /// <summary>
+    /// テストのプロジェクト: 名前が Tests / Test で終わる、すべてのファイルが tests/ か test/ のフォルダの下、または関数の 3 割以上がテストの属性（fact・theory・testmethod・testcase）を持つ。
+    /// 解析の結果だけで決める（ソースは読まない）。1 つのプロジェクトに製品とテストが混ざっているときは分けない。
+    /// </summary>
+    public static HashSet<string> TestProjects(IReadOnlyList<AnalysisSymbol> functions) =>
+        functions.GroupBy(s => s.Project ?? "", StringComparer.Ordinal).Where(g => TestName().IsMatch(g.Key)
+            || g.All(s => s.File.Split('/').SkipLast(1).Any(x => x.Equals("tests", StringComparison.OrdinalIgnoreCase) || x.Equals("test", StringComparison.OrdinalIgnoreCase)))
+            || g.Count(s => s.Terms is { } t && t.Split(' ').Any(x => x is "fact" or "theory" or "testmethod" or "testcase")) * 10 >= g.Count() * 3)
+            .Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+
     /// <summary>型名.関数名（長い名前空間・引数を除く）。名前の一致を見るのに使う。</summary>
     public static string ShortName(string symbol)
     {
@@ -73,9 +91,10 @@ public static class ImpactEngine
     }
 
     /// <param name="cochange">起点のファイルと過去に一緒に変わったファイルの重み（root からの相対パス → 重み）。null なら信号なし。</param>
+    /// <param name="withTests">テストの関数も予算の席に入れる（0.88A までの動き）。既定は、順位は付けるが席は使わせない。起点がテストの関数だけなら、いつも入れる。</param>
     /// <param name="useComments">キーワードをコメントにも探す（日本語の説明に依頼の言葉があるとき）。</param>
     public static ImpactResult Rank(AnalysisGraph g, ImpactStart start, ImpactWeights? weights = null,
-        Func<IReadOnlyCollection<string>, IReadOnlyDictionary<string, double>>? cochange = null, bool useComments = false)
+        Func<IReadOnlyCollection<string>, IReadOnlyDictionary<string, double>>? cochange = null, bool useComments = false, bool withTests = false)
     {
         var w = weights ?? ImpactWeights.Default;
         // 対象 = 宣言のある関数（生成コード・擬似の記号は、呼び出しの経路には使うが候補にしない）
@@ -165,8 +184,19 @@ public static class ImpactEngine
         }
         var ranked = rows.OrderByDescending(r => r.Score).ThenBy(r => TieHash(r.S.Symbol)).ToList();
         var budget = Budget(universe.Count);
-        var cands = ranked.Select((r, i) => new ImpactCandidate(r.S, i + 1, r.Score, r.C, r.Dist, r.Data, r.Types, r.Cc, r.Name, r.Body, r.Wire, r.Hub, i < budget)).ToList();
-        var cut = budget > 0 && cands.Count >= budget ? cands[budget - 1].Score : 0;
+        // 0.89A [仮案-78]: テストの関数は予算の席を使わない
+        var testProjects = TestProjects(universe);
+        bool Test(AnalysisSymbol s) => testProjects.Contains(s.Project ?? "");
+        var apart = !withTests && !startSyms.All(Test);
+        int seats = 0; double cut = 0;
+        var cands = new List<ImpactCandidate>(ranked.Count);
+        foreach (var r in ranked)
+        {
+            var test = Test(r.S);
+            var inb = seats < budget && !(apart && test);
+            if (inb && ++seats == budget) cut = r.Score;
+            cands.Add(new ImpactCandidate(r.S, cands.Count + 1, r.Score, r.C, r.Dist, r.Data, r.Types, r.Cc, r.Name, r.Body, r.Wire, r.Hub, inb, test));
+        }
         return new ImpactResult(universe.Count, budget, nameHit.Count, starts2.Count, [.. s0Files.OrderBy(x => x, StringComparer.Ordinal)], cands, cut);
     }
 }

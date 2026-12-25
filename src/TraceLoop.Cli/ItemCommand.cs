@@ -12,6 +12,9 @@ static class ItemCommand
         catch (LedgerException e) { c.Err.WriteLine($"{e.Code}: {e.Message}{(e.Retryable ? "（もう一度試せます）" : "")}"); return TraceApp.WriteFailed; }
     }
 
+    /// <summary>0.90A: 開発アイテムの ID か取り込みの key → ID（<see cref="ItemOps.ResolveId"/>。見つからない・複数は LedgerRequestException）。</summary>
+    internal static string Id(string dir, string text) => ItemOps.ResolveId(LedgerStore.Load(dir), text);
+
     public static int Add(string? ledgerFlag, string cr, string summary, string? kind, string? feature, string? status, CmdCtx c)
     {
         var (dir, rc) = Commands.Open(ledgerFlag, c);
@@ -32,14 +35,14 @@ static class ItemCommand
         var (dir, rc) = Commands.Open(ledgerFlag, c);
         if (dir is null) return rc;
         if (!Jp.TryParse<ItemStatus>(status, out var s)) { c.Err.WriteLine($"E_BAD_REQUEST: 状態は {string.Join(" / ", Jp.Names<ItemStatus>())} のどれかです（{status}）"); return TraceApp.Usage; }
-        return Guard(c, () => { var it = ItemOps.SetStatus(c.Session(dir), item, s, reason); c.Out.WriteLine($"状態を変えました: {it.Id} → {Jp.Name(it.Status)}"); });
+        return Guard(c, () => { var it = ItemOps.SetStatus(c.Session(dir), Id(dir, item), s, reason); c.Out.WriteLine($"状態を変えました: {it.Id} → {Jp.Name(it.Status)}"); });
     }
 
     public static int Reconfirm(string? ledgerFlag, string item, CmdCtx c)
     {
         var (dir, rc) = Commands.Open(ledgerFlag, c);
         if (dir is null) return rc;
-        return Guard(c, () => { var it = ItemOps.ReconfirmDecision(c.Session(dir), item); c.Out.WriteLine($"決定の変更を確かめ直しました: {it.Id}（根拠の案 {it.DecidedBy}）"); });
+        return Guard(c, () => { var it = ItemOps.ReconfirmDecision(c.Session(dir), Id(dir, item)); c.Out.WriteLine($"決定の変更を確かめ直しました: {it.Id}（根拠の案 {it.DecidedBy}）"); });
     }
 
     public sealed record BulkOptions(string? Cr, IReadOnlyList<string> From, string? Match, string? Kind, string? Feature, bool DryRun, string? To, string? Method, string? Reason, string? Note);
@@ -128,7 +131,7 @@ static class ItemCommand
         var (dir, rc) = Commands.Open(ledgerFlag, c);
         if (dir is null) return rc;
         if (method is null || !Jp.TryParse<VerifyMethod>(method, out var m)) { c.Err.WriteLine($"E_BAD_REQUEST: --method は {string.Join(" / ", Jp.Names<VerifyMethod>())} のどれかです（{method}）"); return TraceApp.Usage; }
-        return Guard(c, () => { var it = CrOps.Verify(c.Session(dir), item, m, note); c.Out.WriteLine($"確認済みにしました: {it.Id}（{Jp.Name(m)}）"); });
+        return Guard(c, () => { var it = CrOps.Verify(c.Session(dir), Id(dir, item), m, note); c.Out.WriteLine($"確認済みにしました: {it.Id}（{Jp.Name(m)}）"); });
     }
 
     public static int CrStatus(string? ledgerFlag, string cr, string status, string? reason, CmdCtx c)

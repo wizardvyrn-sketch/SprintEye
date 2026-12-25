@@ -268,6 +268,7 @@ public class BridgeHandlersTests
             Assert.Null(r["problem"]);
             Assert.Contains("MemoService.Add", r["units"]!.AsArray().Select(x => x!.GetValue<string>()));
             Assert.Empty(r["plan"]!.AsArray());
+            Assert.Empty(r["fallback"]!.AsArray());
             Assert.False(r["runsConfigured"]!.GetValue<bool>());
             Assert.Contains(r["findings"]!.AsArray(), f => f!["kind"]!.GetValue<string>() == "実行するシナリオなし");
             var proposals = r["proposals"]!.AsArray().Count;
@@ -284,6 +285,14 @@ public class BridgeHandlersTests
             var applyNone = await rig.Call("verify.apply", new { cr = "C2611_001" });
             Assert.True(applyNone["ok"]!.GetValue<bool>());                               // 足すものが無ければ 0 件
             Assert.Empty(Rig.R(applyNone)["added"]!.AsArray());
+            // 0.90A: 端末のソースの場所が分からなければ、全シナリオと、そのコマンド・理由を渡す
+            File.WriteAllText(index, "{ \"format\": \"statescope-index/1\", \"terminals\": [ { \"name\": \"srv\", \"adapter\": \"log\", \"launch\": { \"file\": \"python.exe\" }, \"elements\": [], \"states\": [], \"forbidden\": [], \"events\": [], \"dialogs\": [] } ], "
+                + "\"constraints\": [], \"agreements\": [], \"scenarios\": [ { \"id\": \"one\", \"launch\": [], \"steps\": [] }, { \"id\": \"two\", \"launch\": [], \"steps\": [] } ] }");
+            var u = Rig.R(await rig.Call("verify.check", new { cr = "C2611_001" }));
+            Assert.Equal(["one", "two"], u["fallback"]!.AsArray().Select(x => x!.GetValue<string>()));
+            Assert.EndsWith("--scenario one,two", u["command"]!.GetValue<string>());
+            Assert.Contains(u["findings"]!.AsArray(), f => f!["kind"]!.GetValue<string>() == "判断できない");
+            Assert.Empty(u["proposals"]!.AsArray());
             var log = rig.LogText();
             Assert.Contains("verify.check", log);
             Assert.DoesNotContain("MemoService", log);

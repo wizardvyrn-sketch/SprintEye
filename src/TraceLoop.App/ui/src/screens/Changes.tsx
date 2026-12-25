@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Banner, LoadError, Readout, ScreenTitle, useApp, useCommand, useQuery } from '../hooks.tsx';
 import { useLang } from '../i18n.tsx';
-import { addStart, canTriage, canUndo, errorLine, groupFindings, itemProgress, sameStarts, startWarnings, triageCounts, triagePickable, triageShown } from '../model.ts';
+import { addStart, canTriage, canUndo, errorLine, groupFindings, itemProgress, sameStarts, startWarnings, swapStart, triageCounts, triagePickable, triageShown } from '../model.ts';
 import type { CrInfo, StartInfo, WordHitInfo } from '../contract.generated.ts';
 
 type Tab = 'items' | 'triage' | 'verify' | 'close';
@@ -217,6 +217,12 @@ function StartsEditor({ cr, recorded, noRuns, startOpen, onRan }: { cr: string; 
       </ul>
       {hits.error && draft.length > 0 && <p className="muted">{t('合う関数の件数は出せません（解析がありません。trace scan --reverse）。')}</p>}
       {warnText && <Readout block className="startwarn" id="start-warn" text={warnText} />}
+      {(hits.data?.words ?? []).filter((x) => x.narrower.length > 0).map((x) => (
+        <div className="toolbar" key={x.word} data-list="start-narrower">
+          <span className="muted">{t('「{w}」の代わりに（押すと入れ替え）:', { w: x.word })}</span>
+          {x.narrower.map((n) => <button key={n.word} className="btn small" onClick={() => setDraft(swapStart(draft, x.word, n.word))} data-action="start-narrow" id={'act-start-narrow-' + n.word}>{t('{w}（関数 {n} 件）', { w: n.word, n: n.total })}</button>)}
+        </div>
+      ))}
       <div className="toolbar">
         <input value={word} onChange={(e) => setWord(e.target.value)} placeholder={t('語（2 文字以上）')} aria-label={t('起点の語')} data-field="start-word" id="fld-start-word" />
         <button className="btn small" disabled={word.trim().length < 2} onClick={() => { if (add({ kind: 'キーワード', value: word, label: word })) setWord(''); }} data-action="start-add-word" id="act-start-add-word">{t('語を足す')}</button>
@@ -422,15 +428,16 @@ function VerifyTab({ cr, onApplied }: { cr: string; onApplied: () => void }) {
       <ul className="chips">{r.units.slice(0, 12).map((u) => <li key={u} className="chip">{u}</li>)}{r.units.length > 12 && <li className="chip">{t('ほか {n}', { n: r.units.length - 12 })}</li>}</ul>
       <p className="muted">{t('影響する部品 {u}・確認点 {p}（直接 {d}）', { u: r.affectedUnits, p: r.affectedPoints, d: r.directPoints })}</p>
       <h3>{t('流すシナリオ')}</h3>
-      {r.plan.length > 0 ? (
+      {r.fallback.length > 0 && <Banner tone="warn">{t('判断できない変更があります（理由は下の指摘）。全シナリオ（{n} 本）を流してください。下のコマンドは全シナリオです。', { n: r.fallback.length })}</Banner>}
+      {r.plan.length > 0 || r.fallback.length > 0 ? (
         <>
-          <ul className="chips" data-list="plan" id="verify-plan" aria-label={t('流すシナリオ')}>{r.plan.map((x) => <li key={x} className="chip">{x}</li>)}</ul>
+          <ul className="chips" data-list="plan" id="verify-plan" aria-label={t('流すシナリオ')}>{(r.fallback.length > 0 ? r.fallback : r.plan).map((x) => <li key={x} className="chip">{x}</li>)}</ul>
           <div className="toolbar"><code className="cmd">{r.command}</code><button className="btn small" onClick={copy} data-action="copy-command" id="act-copy-command">{t('コピー')}</button></div>
         </>
       ) : <p className="muted">{t('流すシナリオはありません（下の指摘を見てください）。')}</p>}
       {r.manualOnly.length > 0 && <p>{t('手で流す候補（定義で skip）')}: {r.manualOnly.join(' ')}</p>}
       {r.runsButNotObserve.length > 0 && <p className="muted">{t('実行はするが影響を見ない')}: {r.runsButNotObserve.join(' ')}</p>}
-      <p className="muted">{t('流さなくてよい: {n} 本', { n: r.excess })}</p>
+      {r.fallback.length === 0 && <p className="muted">{t('流さなくてよい: {n} 本', { n: r.excess })}</p>}
       <h3>{t('指摘')}</h3>
       {groups.length === 0 && <p className="muted">{t('指摘はありません。')}</p>}
       {groups.map((g) => (

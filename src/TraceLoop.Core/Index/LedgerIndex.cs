@@ -13,7 +13,11 @@ public enum IndexAction { None, Refresh, Rebuild, Skipped }
 public sealed record RefreshResult(IndexAction Action, int Changed, int Added, int Removed, int Unreadable, long Ms, string? Reason = null, bool Initial = false);
 
 /// <summary>保存済みの解析の見出し。<see cref="Tree"/> が今のソースと同じなら、解析し直さなくてよい。</summary>
-public sealed record AnalysisState(string Root, string AnalyzerId, string AnalyzerVersion, string Tree, string Vcs, string? Rev, bool? Dirty, string Level, int Calls, int Unresolved, int Symbols, string At, long Ms, string? InputJson = null);
+public sealed record AnalysisState(string Root, string AnalyzerId, string AnalyzerVersion, string Tree, string Vcs, string? Rev, bool? Dirty, string Level, int Calls, int Unresolved, int Symbols, string At, long Ms, string? InputJson = null)
+{
+    /// <summary>0.90A: 表示する入力の品質。解析した関数・型が 1 つも無ければ「対象なし」（未解決 0/0 を「良好」と見せない）。保存する値は変えない。</summary>
+    public string LevelLabel => Symbols == 0 ? Analysis.AnalysisResult.NoTarget : Level;
+}
 
 /// <summary>洗い出しの候補 1 件（変更要求・実行ごと。確定前。SQLite のみ）。</summary>
 public sealed record CandidateRow(string Cr, long Run, int Rank, string Root, string Symbol, string File, string Hash, double Score, int Dist, bool InBudget, string Why, string Signals);

@@ -11,7 +11,7 @@
 
 - `impact-regression.py` — 洗い出しの回帰検査（正解の機能拡張 4 件で、製品の解析部品と `trace impact` の網羅率を測る。MVP 順 2e）
 - `impact-cases.py` — 任意の題材・任意のコミットで洗い出しを測る（上の汎用版。実データの使い心地の確認用。結果はコミットしない）
-- `verify-regression.py` — `trace verify check` が StateScope のサンプルの仕込みのバグを取りこぼさないか（FN-14、0.66A）
+- `verify-regression.py` — `trace verify check` が StateScope のサンプルの仕込みのバグを取りこぼさないか（FN-14、0.66A）。環境変数 `TRACELOOP_TRACE` に作ってある trace の実行ファイルを渡すと `dotnet run` を使わない（速い。ほかの物差しと並行に流せる。`verify-selftest-regression.py` も同じ）
 - `verify-selftest-regression.py` — StateScope 自身のソースの変更で、流す自己試験のシナリオに正解が入るか（0.68A）
 - `verify-self-regression.py` — SprintEye 自身の履歴で、`trace verify plan --diff` が流すシナリオを測る（拡張サイクルの段 B、0.79A。0.82A で 0.80A・0.81A を足して 6 コミット）
 

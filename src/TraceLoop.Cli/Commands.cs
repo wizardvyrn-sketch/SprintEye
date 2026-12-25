@@ -63,7 +63,7 @@ static class Commands
         var tree = CSharpAnalyzer.SourceTree(path, root.Exclude);
         if (!force && index.GetAnalysisState(root.Name) is { } st && st.Tree == tree && st.AnalyzerId == CSharpAnalyzer.Id && st.AnalyzerVersion == CSharpAnalyzer.Version)
         {
-            c.Out.WriteLine($"  解析: ソースの版が前回と同じなので飛ばしました（記号 {st.Symbols}・入力の品質 {st.Level}・{st.At}）");
+            c.Out.WriteLine($"  解析: ソースの版が前回と同じなので飛ばしました（記号 {st.Symbols}・入力の品質 {st.LevelLabel}・{st.At}）");
             c.Log.Write(new ScanDoneEvent(name, scanned.Files, scanned.Bytes, sw.ElapsedMilliseconds, LogOutcome.Ok, new ScanAnalysis(st.Symbols, st.Calls, st.Unresolved, LevelOf(st.Level), true)));
             return;
         }
@@ -71,7 +71,8 @@ static class Commands
         var r = CSharpAnalyzer.Analyze(root.Name, path, root.Exclude, Jp.Name(root.Scm));
         index.StoreAnalysis(r, c.Clock.GetLocalNow(), sw.ElapsedMilliseconds);
         var cert = r.Calls.Count(x => x.Certainty == "確実");
-        c.Out.WriteLine($"  解析: 記号 {r.Symbols.Count}・入口 {r.Entries.Count}・呼び出し {r.Calls.Count}（確実 {cert}・推定 {r.Calls.Count - cert}）・データ {r.Data.Count}・分岐 {r.Branches.Count}・入力の品質 {r.Input.Level}（未解決 {r.Input.UnresolvedCalls}/{r.Input.Calls}）  {sw.ElapsedMilliseconds} ms");
+        c.Out.WriteLine($"  解析: 記号 {r.Symbols.Count}・入口 {r.Entries.Count}・呼び出し {r.Calls.Count}（確実 {cert}・推定 {r.Calls.Count - cert}）・データ {r.Data.Count}・分岐 {r.Branches.Count}・入力の品質 {(r.Symbols.Count == 0 ? AnalysisResult.NoTarget : r.Input.Level)}（未解決 {r.Input.UnresolvedCalls}/{r.Input.Calls}）  {sw.ElapsedMilliseconds} ms");
+        if (r.Symbols.Count == 0) c.Out.WriteLine("  注意: 解析できる C# の関数・型がありません。関数の解析（洗い出し・照合の部品）は C# だけです。ほかの言語の変更は、照合では「判断できない」になります");
         if (r.Input.Level != AnalysisResult.Good)
         {
             c.Out.WriteLine($"  警告: 解析の入力の品質が「{r.Input.Level}」です。洗い出しの結果に取りこぼしが出る可能性があります。再現できなかった入力:");
@@ -139,6 +140,8 @@ static class Commands
             }
             var langs = res.ByLanguage.Count == 0 ? "対象のファイルなし" : string.Join("・", res.ByLanguage.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => $"{k.Key} {k.Value} ファイル"));
             c.Out.WriteLine($"root {root.Name}: 到達できる・{langs}（{Size(res.Bytes)}、{res.Ms} ms）");
+            if (res.Others is { Count: > 0 } ot)
+                c.Out.WriteLine($"  解析の設定に入っていない言語のファイル: {string.Join("・", ot.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}"))}");
             if (reverse) Reverse(c, index, root, path!, rebuild, res);
         }
         if (!reverse) c.Out.WriteLine("  ※ ソースの解析（記号・呼び出し・データ）は `trace scan --reverse`");

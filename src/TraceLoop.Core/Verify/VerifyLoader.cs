@@ -21,8 +21,11 @@ public sealed record VerifyInputs(VerifyModel Model, IReadOnlyDictionary<string,
 /// 0.71A（FN-14 の段 3）: 照合の入力を読む（ソース・索引・実行の記録は読むだけ）。CLI（<c>trace verify check</c>）と画面（変更要求の「動作確認」タブ）が
 /// 同じ読み方をするよう、CLI から Core に移した。台帳から読むときは <c>local.yml</c> の <c>verify.statescope</c>（index・runs・root・harness）を使う。
 /// </summary>
-public static class VerifyLoader
+public static partial class VerifyLoader
 {
+    /// <summary>関数らしい書き方（「) {」「) =>」）。解析の記号の無い C# が、関数の無いファイルか、解析の後にできたファイルかを分ける目安。</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"\)\s*(?:where\b[^{;]*)?(?:\{|=>)")] private static partial System.Text.RegularExpressions.Regex FunctionHead();
+
     /// <summary>台帳の設定（local.yml の verify.statescope）で入力を揃える。揃わなければ <see cref="VerifySetupException"/>。</summary>
     public static VerifyInputs FromLedger(string ledgerDir, LedgerSnapshot snap)
     {
@@ -101,19 +104,25 @@ public static class VerifyLoader
         // 0.68A: プロジェクトはどの深さでも（解析の記号のファイルを含むものだけ。試作・bin・obj は入らない）。XAML は要素の名前の結び付きに使う
         var csFiles = graph.Symbols.Select(x => x.File).Distinct().ToList();
         var csproj = new Dictionary<string, string>(StringComparer.Ordinal);
+        var functionless = new HashSet<string>(StringComparer.Ordinal);
         foreach (var p in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories))
         {
             var rel = Rel(root, p);
             var dir = rel.Contains('/') ? rel[..rel.LastIndexOf('/')] : "";
             if (Skip(rel) || !csFiles.Any(f => f.StartsWith(dir + "/", StringComparison.Ordinal))) continue;
             csproj[rel] = File.ReadAllText(p);
+            foreach (var x in Directory.EnumerateFiles(Path.GetDirectoryName(p)!, "*.cs", SearchOption.AllDirectories))
+            {
+                var cr = Rel(root, x);
+                if (!files.ContainsKey(cr) && !Skip(cr) && !FunctionHead().IsMatch(File.ReadAllText(x))) functionless.Add(cr);
+            }
             foreach (var x in Directory.EnumerateFiles(Path.GetDirectoryName(p)!, "*.xaml", SearchOption.AllDirectories))
             {
                 var xr = Rel(root, x);
                 if (!Skip(xr)) files[xr] = Lines(x);
             }
         }
-        return new VerifySource(files, csproj);
+        return new VerifySource(files, csproj, functionless);
     }
 
     /// <summary>実行の記録のフォルダ（runs/）: 実行ごとのフォルダの verdicts.json と coverage.json（値は読まない）。</summary>
@@ -146,5 +155,6 @@ public static class VerifyLoader
 
     static string[] Lines(string p) => File.ReadAllText(p).Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
     static string Rel(string root, string p) => Path.GetRelativePath(root, p).Replace('\\', '/');
-    static bool Skip(string rel) => rel.StartsWith("bin/") || rel.StartsWith("obj/") || rel.Contains("/bin/") || rel.Contains("/obj/") || rel.Contains("node_modules/");
+    static bool Skip(string rel) => rel.StartsWith("bin/") || rel.StartsWith("obj/") || rel.Contains("/bin/") || rel.Contains("/obj/") || rel.Contains("node_modules/")
+        || rel.Split('/')[..^1].Any(Index.RootScanner.IsVendorDir);   // 0.90A: Python の仮想環境など、取り込んだ部品のソース
 }

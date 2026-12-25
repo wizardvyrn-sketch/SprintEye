@@ -25,7 +25,7 @@ TraceLoop.exe selftest                            # 見本の台帳で窓を画�
 ```
 cd src/TraceLoop.App/ui
 npm run dev                      # http://localhost:5173/?mock=1 ... 模擬の転送層（src/mock.ts の架空のデータ）で動く
-npm test                         # 画面の純粋なロジック（model.ts）と、模擬の転送層を通る契約の確認
+npm test                         # 画面の純粋なロジック（model.ts）、模擬の転送層を通る契約の確認、画面の部品テスト（screens.test.ts、jsdom）
 ```
 
 - 契約の型は C# の登録から生成する: `dotnet run -c Release --project src/TraceLoop.Cli -- gen-ts --out src/TraceLoop.App/ui/src/contract.generated.ts`（CI は生成して `git diff --exit-code`）。手で編集しない

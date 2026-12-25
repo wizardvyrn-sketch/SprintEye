@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test test/model.test.ts test/mock.test.ts test/map.test.ts test/workflow.test.ts test/i18n.test.ts",
+    "test": "node --test test/model.test.ts test/mock.test.ts test/map.test.ts test/workflow.test.ts test/i18n.test.ts test/screens.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -17,7 +17,8 @@
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "5.2.0",
+    "jsdom": "31.3.0",
     "typescript": "5.9.3",
-    "vite": "7.3.7"
+    "vite": "7.3.8"
   }
 }

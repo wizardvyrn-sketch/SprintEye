@@ -17,7 +17,7 @@ public static class CSharpAnalyzer
 {
     public const string Id = "csharp-roslyn";
     /// <summary>出力の意味が変わったら上げる（台帳の analysis_runs.analyzer.version に写る）。</summary>
-    public const string Version = "1.1.0";
+    public const string Version = "1.3.0";
     public const string Fingerprint = "tokenbag/1";
 
     // ---- 小さな部品 ----
@@ -112,13 +112,14 @@ public static class CSharpAnalyzer
         var data = new Dictionary<(string, string, string), int>(); var branches = new List<AnalysisBranch>();
 
         foreach (var b in built)
-            foreach (var t in b.UserTrees)
+            foreach (var t in b.UserTrees.Concat(b.BranchTrees))
             {
                 var model = b.Compilation.GetSemanticModel(t);
                 foreach (var n in t.GetRoot().DescendantNodes().Where(n => n is MethodDeclarationSyntax or ConstructorDeclarationSyntax))
                     if (model.GetDeclaredSymbol(n) is IMethodSymbol s && Id_(s) is { } id) userIds.Add(id);
             }
 
+        var auxCalls = new HashSet<(string, string, string, string)>(); var auxData = new HashSet<(string, string, string)>();
         int unresolvedTotal = 0, callsTotal = 0;
         var projects = new List<ProjectDiag>();
         foreach (var b in built)
@@ -126,7 +127,8 @@ public static class CSharpAnalyzer
             int c = 0, r = 0, cand = 0, un = 0;
             var errs = new Dictionary<string, int>();
             foreach (var d in b.Compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)) errs[d.Id] = errs.GetValueOrDefault(d.Id) + 1;
-            foreach (var t in b.UserTrees)
+            // 0.91A [仮案-83]: aux = 主の TFM で読んだファイルの、#if の別の側。無い関数・呼び出し・読み書きだけを足す（件数・質・既にある関数の指紋は変えない）
+            foreach (var (t, aux) in b.UserTrees.Select(x => (x, false)).Concat(b.BranchTrees.Select(x => (x, true))))
             {
                 var model = b.Compilation.GetSemanticModel(t);
                 var root = t.GetRoot();
@@ -136,9 +138,10 @@ public static class CSharpAnalyzer
                 {
                     var info = model.GetSymbolInfo(call);
                     if (IsNameof(call, info)) return;
-                    c++;
+                    if (aux && info.Symbol is null) return;   // 足すのは 1 つに解決できた呼び出しだけ
+                    if (!aux) c++;
                     var syms = info.Symbol is not null ? new[] { info.Symbol } : info.CandidateSymbols.ToArray();
-                    if (info.Symbol is not null) r++; else if (syms.Length > 0) cand++; else un++;
+                    if (aux) { } else if (info.Symbol is not null) r++; else if (syms.Length > 0) cand++; else un++;
                     foreach (var m in syms.OfType<IMethodSymbol>())
                         if (Id_(m) is { } to && userIds.Contains(to) && to != from)
                         {
@@ -147,7 +150,7 @@ public static class CSharpAnalyzer
                             var cert = info.Symbol is null || dispatch ? "推定" : "確実";
                             var how = info.Symbol is null ? "ambiguous" : dispatch ? "dispatch" : via;
                             var key = (from, to, cert, how);
-                            calls[key] = calls.GetValueOrDefault(key) + 1;
+                            if (aux) auxCalls.Add(key); else calls[key] = calls.GetValueOrDefault(key) + 1;
                         }
                 }
 
@@ -165,7 +168,15 @@ public static class CSharpAnalyzer
                         if (model.GetSymbolInfo(idn).Symbol is INamedTypeSymbol { DeclaringSyntaxReferences.Length: > 0 } nt && Id_(nt) is { } tid && tid != ownType) types.Add(tid);
                     var subs = decl.DescendantNodes().OfType<AssignmentExpressionSyntax>().Count(a => a.IsKind(SyntaxKind.AddAssignmentExpression) && model.GetSymbolInfo(a.Left).Symbol is IEventSymbol);
                     var wire = (owner.IsOverride && owner.OverriddenMethod is { DeclaringSyntaxReferences.Length: 0 } or null && (owner.Name.StartsWith("On") || owner.Name == "ExecuteAsync")) || owner.Name == "Main" || subs >= 3;
-                    symbols[from] = new AnalysisSymbol(from, "関数", b.Project.Name, file, ownType, "v1:" + Hash12(toks), toks.Count, Bag(toks),
+                    var known = aux && symbols.TryGetValue(from, out var had) ? had : null;
+                    if (known is not null)
+                        symbols[from] = known with
+                        {
+                            Terms = string.Join(' ', (known.Terms ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Union(terms.Split(' ', StringSplitOptions.RemoveEmptyEntries))),
+                            Types = (known.Types ?? []).Union(types).Order(StringComparer.Ordinal).ToArray() is { Length: > 0 } ty ? [.. ty] : null,
+                            Wire = known.Wire ?? (wire ? true : null),
+                        };
+                    else symbols[from] = new AnalysisSymbol(from, "関数", b.Project.Name, file, ownType, "v1:" + Hash12(toks), toks.Count, Bag(toks),
                         [span.StartLinePosition.Line + 1, span.EndLinePosition.Line + 1],
                         Terms: terms, Comment: comment.Length > 0 ? comment : null, Types: types.Count > 0 ? [.. types] : null, Wire: wire ? true : null);
                     foreach (var call in decl.DescendantNodes().Where(n => n is InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax)) Call(from, call, "direct");
@@ -173,7 +184,7 @@ public static class CSharpAnalyzer
                     {
                         var rhs = model.GetSymbolInfo(asg.Right);
                         var h = rhs.Symbol as IMethodSymbol ?? rhs.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault();
-                        if (h is not null && Id_(h) is { } to && userIds.Contains(to) && to != from) { var key = (from, to, "確実", "event"); calls[key] = calls.GetValueOrDefault(key) + 1; }
+                        if (h is not null && Id_(h) is { } to && userIds.Contains(to) && to != from) { var key = (from, to, "確実", "event"); if (aux) auxCalls.Add(key); else calls[key] = calls.GetValueOrDefault(key) + 1; }
                     }
                     // データの読み書き（ユーザーのソースで宣言したフィールド・プロパティ）
                     foreach (var idn in decl.DescendantNodes().OfType<IdentifierNameSyntax>())
@@ -189,9 +200,9 @@ public static class CSharpAnalyzer
                             _ => "read",
                         };
                         var key = (from, Id_(sym) ?? sym.ToDisplayString(), access);
-                        data[key] = data.GetValueOrDefault(key) + 1;
+                        if (aux) auxData.Add(key); else data[key] = data.GetValueOrDefault(key) + 1;
                     }
-                    branches.AddRange(BranchesOf(from, decl));
+                    if (known is null) branches.AddRange(BranchesOf(from, decl));
                     // 入口: static Main、フレームワークの基底の上書き（On*）、ホスティングの常駐処理（ExecuteAsync）
                     if (owner is { Name: "Main", IsStatic: true }) entries.Add(new AnalysisEntry(from, "main", "確実", "static Main"));
                     if (owner.IsOverride && owner.Name.StartsWith("On") && owner.OverriddenMethod is { DeclaringSyntaxReferences.Length: 0 })
@@ -205,7 +216,7 @@ public static class CSharpAnalyzer
                 if (globals.Count > 0)
                 {
                     var from = $"M:{b.Project.Name}.<Main>$";
-                    symbols[from] = new AnalysisSymbol(from, "関数", b.Project.Name, file, null, "v1:" + Hash12(globals.SelectMany(g => g.DescendantTokens()).Select(x => x.Text)), null, null, [1, 1], Synthetic: true);
+                    if (!aux || !symbols.ContainsKey(from)) symbols[from] = new AnalysisSymbol(from, "関数", b.Project.Name, file, null, "v1:" + Hash12(globals.SelectMany(g => g.DescendantTokens()).Select(x => x.Text)), null, null, [1, 1], Synthetic: true);
                     entries.Add(new AnalysisEntry(from, "main", "確実", "top-level statements"));
                     foreach (var call in globals.SelectMany(g => g.DescendantNodes()).Where(n => n is InvocationExpressionSyntax or BaseObjectCreationExpressionSyntax)) Call(from, call, "direct");
                 }
@@ -237,8 +248,11 @@ public static class CSharpAnalyzer
             callsTotal += c; unresolvedTotal += un;
             projects.Add(new ProjectDiag(b.Project.Name, b.Project.Tfm, b.UserTrees.Count,
                 b.GeneratedTrees.Any(x => x.FilePath.StartsWith("<xaml:")) ? "synthesized" : "none",
-                c, r, cand, un, errs, b.Notes.Where(n => !n.StartsWith("条件付き")).Distinct().ToList()));
+                c, r, cand, un, errs, b.Notes.Distinct().ToList()));
         }
+
+        foreach (var key in auxCalls) calls.TryAdd(key, 1);
+        foreach (var key in auxData) data.TryAdd(key, 1);
 
         var tree = SourceTree(scope);
         string? rev = null; bool? dirty = null;

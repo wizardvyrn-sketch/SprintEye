@@ -26,7 +26,7 @@ SprintEye（仮称 TraceLoop）を、StateScope と同じ流れで公開する�
 - ✓ `LICENSE`（MIT）・`THIRD-PARTY-NOTICES.md`・`scripts/third_party_notices.py`（0.83F）。依存を変えたら作り直す。
 - ✓ 公開の README（英日。状態・既知の制限・AI で作ったこと。0.83F）。公開の直前に、状態の行と既知の制限を今の版に合わせて見直す。
 - ✓ （利用者）`samples/qa/FC_QA_sample.xlsx` を Excel で開き、名前・会社名・住所に見える語が無いか目で見る。（2026-12-19、利用者が「目視の確認事項は OK」と回答）
-- [ ] （利用者）漢字の本名・4 文字未満の語は `scan-public.py` が捨てるので、`git grep -n -F "<語>" -- . ":!*.xlsx"` で確かめる（結果が空なら問題なし）。
+- ✓ （利用者、2026-12-23）漢字の本名・4 文字未満の語は `scan-public.py` が捨てるので、`git grep -n -F "<語>" -- . ":!*.xlsx"` で確かめる（結果が空なら問題なし）。
 - ✓ `.github/` の内容: workflow に秘密・非公開のパスは無い。冒頭の古いコメントを直した（0.83J）。公開側で動くかは手順 5 で確かめる。
 - ✓ `SECURITY.md`（英日。脆弱性は GitHub の非公開の報告。サポートの約束なし。0.83J）。
 - ✓ 公開前の手元の点検（0.83J）: `scan-public.py --tracked`（利用者名・PC 名・git の設定の語つき）合格、実データ・秘密・DB・ログの追跡なし、バイナリは `FC_QA_sample.xlsx` の 1 本だけ。

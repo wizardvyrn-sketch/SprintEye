@@ -20,6 +20,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+# 作ってある trace の実行ファイル（環境変数 TRACELOOP_TRACE）。無ければ dotnet run（毎回ビルドを確かめるので遅い）
+TRACE = [os.environ["TRACELOOP_TRACE"]] if os.environ.get("TRACELOOP_TRACE") else ["dotnet", "run", "--project", os.path.join(REPO, "src", "TraceLoop.Cli"), "--"]
 
 
 def bug_changes(source):
@@ -62,7 +64,7 @@ def main():
         changes = bug_changes(source)
         cfile = os.path.join(tmp, "changes.json")
         json.dump(changes, open(cfile, "w", encoding="utf-8"), ensure_ascii=False)
-        r = subprocess.run(["dotnet", "run", "--project", os.path.join(REPO, "src", "TraceLoop.Cli"), "--", "verify", "check", "--ledger", a.ledger,
+        r = subprocess.run(TRACE + ["verify", "check", "--ledger", a.ledger,
                             "--index", index, "--source", source, "--changes", cfile, "--json"], capture_output=True, text=True, env={**os.environ, "TRACELOOP_LOG": "off"})
         if r.returncode != 0:
             sys.exit(f"trace verify check failed ({r.returncode}):\n{r.stderr}")

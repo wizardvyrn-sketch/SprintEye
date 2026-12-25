@@ -153,10 +153,10 @@ static class VerifyCommand
         if (fns.Count > 0 || lines.Count > 0)
         {
             // --fn: 部品の名前（型.メンバー、Main:MapPost /api/…）の完全一致か、部品の ID（ファイル|名前）
-            var ids = fns.SelectMany(f => model.Units.Where(u => u.Id == f || u.Name == f).Select(u => u.Id)).Distinct().ToList();
-            var unknown = fns.Where(f => !model.Units.Any(u => u.Id == f || u.Name == f)).ToList();
+            var ids = fns.SelectMany(f => model.Units.Concat(model.OtherUnits).Where(u => u.Id == f || u.Name == f).Select(u => u.Id)).Distinct().ToList();
+            var unknown = fns.Where(f => !model.Units.Concat(model.OtherUnits).Any(u => u.Id == f || u.Name == f)).ToList();
             if (unknown.Count > 0) c.Err.WriteLine($"注意: 部品が見つからない名前: {string.Join(", ", unknown)}（`型.メンバー` の形か `ファイル|名前`）");
-            changes.Add(new VerifyChange("change", o.Title ?? "", ids, lines, o.At));
+            changes.Add(new VerifyChange("change", o.Title ?? "", [.. ids, .. unknown], lines, o.At));   // 0.90A: 見つからない名前も渡す（「流すシナリオなし」でなく「判断できない」にする）
         }
         ChangeRequest? cr = null;
         if (o.Cr is not null)
@@ -198,7 +198,9 @@ static class VerifyCommand
         if (o.PlanOnly)
         {
             // trace verify plan: 流すシナリオだけ（変更ごとの和。StateScope にそのまま貼れる形）
-            var plan = results.SelectMany(r => r.Plan).Distinct(StringComparer.Ordinal).ToList();
+            var plan = results.SelectMany(r => r.Advised).Distinct(StringComparer.Ordinal).ToList();
+            foreach (var f in results.SelectMany(r => r.Findings).Where(f => f.Kind == VerifyEngine.UndecidedKind).Select(f => f.Detail).Distinct())
+                c.Err.WriteLine($"注意: 判断できない変更があるので、全シナリオを出します — {f}");
             c.Out.WriteLine(VerifyLoader.RunCommand(plan) ?? "流すシナリオはありません（`trace verify check` で理由を見る）");
             if (diff?.Reanalyzed is { } pr) foreach (var l in ReanalysisLines(pr)) c.Err.WriteLine(l.TrimStart());
             if (diff is { Shifted.Count: > 0 }) c.Err.WriteLine($"注意: {ShiftedNote(diff)}");
@@ -243,9 +245,10 @@ static class VerifyCommand
                 }
                 c.Out.WriteLine($"  変えた部品: {(r.Units.Count > 0 ? string.Join(", ", VerifyLoader.UnitNames(r.Units)) : "（見つからない）")}／影響する部品 {r.AffectedUnits}・確認点 {r.AffectedPoints.Count}（直接 {r.DirectPoints.Count}）");
                 c.Out.WriteLine($"  流す: {(r.Plan.Count > 0 ? string.Join(" ", r.Plan) : "なし")}");
+                if (r.Fallback is { } fb) c.Out.WriteLine($"  判断できない変更があるので、全シナリオ（{fb.Count} 本）を勧めます: {string.Join(" ", fb)}");
                 if (r.ManualOnly is { Count: > 0 } mo) c.Out.WriteLine($"  手で流す候補（定義で skip）: {string.Join(" ", mo)}");
                 if (r.RunsButNotObserve.Count > 0) c.Out.WriteLine($"  実行はするが影響を見ない: {string.Join(" ", r.RunsButNotObserve)}");
-                c.Out.WriteLine($"  流さなくてよい: {r.Excess.Count} 本");
+                if (r.Fallback is null) c.Out.WriteLine($"  流さなくてよい: {r.Excess.Count} 本");
                 foreach (var f in r.Findings) c.Out.WriteLine($"  - {f.Kind}: {((f.Point ?? f.Scenario) is { } at ? at + " " : "")}{f.Detail}");
                 if (r.Findings.Count == 0) c.Out.WriteLine("  指摘なし");
             }
@@ -261,7 +264,7 @@ static class VerifyCommand
             c.Out.WriteLine("※ 照合は下書きです（名前の文字列での静的な結び付き。推定は推定）。流すシナリオは `statescope run <defs> --scenario a,b` に貼れます");
         }
         c.Log.Write(new VerifyCheckEvent(LogRootName.From(rootName), s.Points, s.PointsLinked, model.Scenarios.Count, changes.Count,
-            results.Sum(r => r.Plan.Count), results.Sum(r => r.Findings.Count), sw.ElapsedMilliseconds, LogOutcome.Ok, diff?.Files, reanalysis?.Symbols));
+            results.Sum(r => r.Advised.Count), results.Sum(r => r.Findings.Count), sw.ElapsedMilliseconds, LogOutcome.Ok, diff?.Files, reanalysis?.Symbols));
         return TraceApp.Ok;
     }
 

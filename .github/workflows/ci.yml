@@ -73,6 +73,38 @@ jobs:
           npm run typecheck
           npm run build
 
+  # 画面を実際に操作する確認（0.91A）: statescope/ の全シナリオを Linux のブラウザーで流す。窓（WPF + WebView2）は通らない。
+  # 使うのは公開している StateScope の main。--system（1.69A）が無い版なら、流さずに警告だけ出す（流したことにはしない）。
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/StateScope
+          path: .statescope-src
+      - id: ss
+        run: |
+          if grep -rqs --include=*.cs -e '"--system"' .statescope-src/src; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::browser scenarios were NOT run: the public StateScope is older than 1.69A (no --system)"; fi
+      - uses: actions/setup-dotnet@v4
+        if: steps.ss.outputs.ok == 'true'
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        if: steps.ss.outputs.ok == 'true'
+        with:
+          node-version: 24
+      - name: StateScope scenarios in a browser
+        if: steps.ss.outputs.ok == 'true'
+        run: python3 scripts/statescope-web.py --statescope .statescope-src --out "$RUNNER_TEMP/runs"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: statescope-runs
+          path: ${{ runner.temp }}/runs
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 30

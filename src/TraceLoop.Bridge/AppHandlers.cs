@@ -49,7 +49,7 @@ public static class AppHandlers
             return new AppInfoResult
             {
                 Ledger = ledgerDir, System = cfg.System, Schema = (int)cfg.Schema, Version = typeof(AppHandlers).Assembly.GetName().Version?.ToString(3) ?? "0",
-                Roots = [.. cfg.Roots.Select(r => new RootInfo { Name = r.Name, Analysis = index.GetAnalysisState(r.Name) is { } st ? new AnalysisInfo { Level = st.Level, Symbols = st.Symbols, At = st.At } : null })],
+                Roots = [.. cfg.Roots.Select(r => new RootInfo { Name = r.Name, Analysis = index.GetAnalysisState(r.Name) is { } st ? new AnalysisInfo { Level = st.LevelLabel, Symbols = st.Symbols, At = st.At } : null })],
                 Counts = new CountsInfo
                 {
                     Features = snap.Features.Count, Tests = snap.TestItems.Count, Changes = snap.ChangeRequests.Count, Discussions = snap.Discussions.Count,
@@ -310,7 +310,7 @@ public static class AppHandlers
             var (snap, _, g, _) = LoadAnalysis(ledgerDir, null);
             return new ImpactHitsResult
             {
-                Words = [.. p.Words.Select(w => w.Trim()).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Select(w => WordHit(StartAdvisor.Hits(g, w)))],
+                Words = [.. p.Words.Select(w => w.Trim()).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Select(w => WordHit(StartAdvisor.Hits(g, w), g))],
                 Features = [.. p.Features.Distinct(StringComparer.Ordinal).Select(f => snap.Features.TryGetValue(f, out var feat)
                     ? new FeatureHitInfo { Id = f, Name = feat.Name, Functions = FeatureCandidates.Resolve(feat, g).Count }
                     : throw new BridgeException(Codes.NotFound, $"機能が台帳にありません: {f}"))],
@@ -321,7 +321,7 @@ public static class AppHandlers
         {
             var (_, _, g, _) = LoadAnalysis(ledgerDir, null);
             var (proposed, cands, nomatch, broad) = StartAdvisor.Propose(g, p.Text);
-            return new ImpactSuggestResult { Words = [.. proposed.Select(WordHit)], Candidates = cands, NoMatch = nomatch, TooBroad = broad };
+            return new ImpactSuggestResult { Words = [.. proposed.Select(h => WordHit(h))], Candidates = cands, NoMatch = nomatch, TooBroad = broad };
         }));
 
         // ---- 動作確認（変更要求の「動作確認」タブ、FN-14 の段 3）----
@@ -350,7 +350,7 @@ public static class AppHandlers
         VerifyCrResult Empty(string problem, bool runsConfigured = false) => new()
         {
             Cr = cr.Id, Problem = problem, RunsConfigured = runsConfigured, Units = [], AffectedUnits = 0, AffectedPoints = 0, DirectPoints = 0,
-            Plan = [], ManualOnly = [], RunsButNotObserve = [], Excess = 0, Findings = [], Proposals = [],
+            Plan = [], ManualOnly = [], RunsButNotObserve = [], Excess = 0, Fallback = [], Findings = [], Proposals = [],
         };
         VerifyInputs inp;
         try { inp = VerifyLoader.FromLedger(ledgerDir, snap); }
@@ -360,16 +360,16 @@ public static class AppHandlers
         if (ch.Units.Count == 0) return (Empty("no_targets", inp.RunsConfigured), null, cr);
         var a = VerifyEngine.Assess(inp.Model, ch, inp.Runs);
         var s = inp.Model.Stats;
-        log?.Write(new VerifyCheckEvent(LogRootName.From(inp.Root), s.Points, s.PointsLinked, inp.Model.Scenarios.Count, 1, a.Plan.Count, a.Findings.Count, sw.ElapsedMilliseconds, LogOutcome.Ok));
+        log?.Write(new VerifyCheckEvent(LogRootName.From(inp.Root), s.Points, s.PointsLinked, inp.Model.Scenarios.Count, 1, a.Advised.Count, a.Findings.Count, sw.ElapsedMilliseconds, LogOutcome.Ok));
         return (new VerifyCrResult
         {
             Cr = cr.Id, Root = inp.Root, RunsConfigured = inp.RunsConfigured, At = ch.At,
             Stats = new VerifyStatsInfo { Units = s.Units, Elements = s.Elements, ElementsLinked = s.ElementsLinked, Points = s.Points, PointsLinked = s.PointsLinked, Scenarios = inp.Model.Scenarios.Count, Runs = inp.Runs.Count },
             Units = VerifyLoader.UnitNames(a.Units), AffectedUnits = a.AffectedUnits, AffectedPoints = a.AffectedPoints.Count, DirectPoints = a.DirectPoints.Count,
-            Plan = [.. a.Plan], ManualOnly = [.. a.ManualOnly ?? []], RunsButNotObserve = [.. a.RunsButNotObserve], Excess = a.Excess.Count,
+            Plan = [.. a.Plan], ManualOnly = [.. a.ManualOnly ?? []], RunsButNotObserve = [.. a.RunsButNotObserve], Excess = a.Excess.Count, Fallback = [.. a.Fallback ?? []],
             Findings = [.. a.Findings.Select(f => new VerifyFindingInfo { Kind = f.Kind, Point = f.Point, Scenario = f.Scenario, Detail = f.Detail })],
             Proposals = [.. VerifyCr.ItemsFor(a, cr.Items).Select(p => new VerifyProposalInfo { Kind = Jp.Name(p.Kind), Summary = p.Summary, Reason = p.Reason })],
-            Command = VerifyLoader.RunCommand(a.Plan),
+            Command = VerifyLoader.RunCommand(a.Advised),
         }, a, cr);
     }
 
@@ -431,9 +431,10 @@ public static class AppHandlers
         return pick;
     }
 
-    static WordHitInfo WordHit(StartAdvisor.WordHit h) => new()
+    static WordHitInfo WordHit(StartAdvisor.WordHit h, AnalysisGraph? g = null) => new()
     {
         Word = h.Word, Total = h.Total, Name = h.NameHits, Body = h.BodyHits, Samples = [.. h.Samples], TooBroad = h.Total > StartAdvisor.TooBroad,
+        Narrower = g is null ? [] : [.. StartAdvisor.Narrower(g, h).Select(x => new NarrowerWord { Word = x.Word, Total = x.Total })],
     };
 
     /// <summary>画面の起点（種類は日本語の名前）を Core の起点に。関数は記号だけ（位置は記録済みの起点から Core が引く）。</summary>

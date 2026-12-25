@@ -156,7 +156,10 @@ public sealed record StartInfo { public required string Kind { get; init; } publ
 public sealed record ImpactRunRequest { public required string Cr { get; init; } public List<StartInfo>? Starts { get; init; } }
 /// <summary>0.81A: 組み立て中の起点の合い具合（trace impact -k の「語ごとの合う関数」と同じ StartAdvisor）。</summary>
 public sealed record ImpactHitsRequest { public required List<string> Words { get; init; } public required List<string> Features { get; init; } }
-public sealed record WordHitInfo { public required string Word { get; init; } public required int Total { get; init; } public required int Name { get; init; } public required int Body { get; init; } public required List<string> Samples { get; init; } public required bool TooBroad { get; init; } }
+/// <summary>0.91A: 広すぎる語の代わりに使える語（型の名前）と、合う関数の件数。</summary>
+public sealed record NarrowerWord { public required string Word { get; init; } public required int Total { get; init; } }
+/// <summary>Narrower は広すぎる語（TooBroad）のときだけ中身がある。</summary>
+public sealed record WordHitInfo { public required string Word { get; init; } public required int Total { get; init; } public required int Name { get; init; } public required int Body { get; init; } public required List<string> Samples { get; init; } public required bool TooBroad { get; init; } public required List<NarrowerWord> Narrower { get; init; } }
 public sealed record FeatureHitInfo { public required string Id { get; init; } public required string Name { get; init; } public required int Functions { get; init; } }
 /// <summary>TooBroadAt = 語が広すぎる件数（超えたら警告）、WarnAt = 起点の数の警告、RecommendedMax = 起点の数の目安の上限。</summary>
 public sealed record ImpactHitsResult
@@ -187,6 +190,8 @@ public sealed record VerifyCrResult
     public required bool RunsConfigured { get; init; } public string? At { get; init; }
     public required List<string> Units { get; init; } public required int AffectedUnits { get; init; } public required int AffectedPoints { get; init; } public required int DirectPoints { get; init; }
     public required List<string> Plan { get; init; } public required List<string> ManualOnly { get; init; } public required List<string> RunsButNotObserve { get; init; } public required int Excess { get; init; }
+    /// <summary>0.90A: 判断できない変更があるとき、代わりに流す全シナリオ（無ければ空）。</summary>
+    public required List<string> Fallback { get; init; }
     public required List<VerifyFindingInfo> Findings { get; init; } public required List<VerifyProposalInfo> Proposals { get; init; } public string? Command { get; init; }
 }
 public sealed record VerifyAddedInfo { public required string Id { get; init; } public required string Kind { get; init; } public required string Summary { get; init; } }

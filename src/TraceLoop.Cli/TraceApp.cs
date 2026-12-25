@@ -184,9 +184,11 @@ public static class TraceApp
         var irepo = new Option<string?>("--repo") { Description = "（開発用）--analysis のとき、共変更を見る git リポジトリ", Hidden = true };
         var impact = new Command("impact", "洗い出し: 起点から、変更の影響を受けそうな関数を順位づけて候補に出す（先に `trace scan --reverse`）");
         var isib = new Option<string[]>("--sibling") { Description = "種類の起点: 既存の種類の名前（例 reload）。その種類を文字列の定数・欄や値として扱う関数を起点にする（新しい種類を足すときの足し忘れ探し。カンマ区切り・複数指定可）", AllowMultipleArgumentsPerToken = true };
+        var iwt = new Option<bool>("--with-tests") { Description = "テストの関数も予算の席に入れる（0.88A までの動き。既定は、テストは別の欄に出し、席は製品の関数だけで使う）" };
+        impact.Options.Add(iwt);
         foreach (var opt in new Option[] { kw, fn, fl, iroot, top, explain, comments, nocc, at, json, icr, isuggest, ifeat, ianalysis, irepo, isib }) impact.Options.Add(opt);
         impact.SetAction((ParseResult pr, CancellationToken _) => Task.FromResult(ImpactCommand.Run(pr.GetValue(ledger),
-            new ImpactCommand.Options(pr.GetValue(iroot), pr.GetValue(kw) ?? [], pr.GetValue(fn) ?? [], pr.GetValue(fl) ?? [], pr.GetValue(top), pr.GetValue(explain), pr.GetValue(comments), pr.GetValue(nocc), pr.GetValue(at), pr.GetValue(json), pr.GetValue(ianalysis), pr.GetValue(irepo), pr.GetValue(icr), pr.GetValue(isuggest), pr.GetValue(ifeat) ?? [], pr.GetValue(isib) ?? []), c)));
+            new ImpactCommand.Options(pr.GetValue(iroot), pr.GetValue(kw) ?? [], pr.GetValue(fn) ?? [], pr.GetValue(fl) ?? [], pr.GetValue(top), pr.GetValue(explain), pr.GetValue(comments), pr.GetValue(nocc), pr.GetValue(at), pr.GetValue(json), pr.GetValue(ianalysis), pr.GetValue(irepo), pr.GetValue(icr), pr.GetValue(isuggest), pr.GetValue(ifeat) ?? [], pr.GetValue(isib) ?? [], WithTests: pr.GetValue(iwt)), c)));
         root.Subcommands.Add(impact);
 
         // ---- trace verify（FN-14、0.66A）----
@@ -290,7 +292,7 @@ public static class TraceApp
         var qlink = new Command("link", "変更要求に協議事項を結び付ける（C.questions）");
         qlink.Arguments.Add(qcr); qlink.Arguments.Add(qq2);
         qlink.SetAction((ParseResult pr, CancellationToken _) => Task.FromResult(QaCommand.Link(pr.GetValue(ledger), pr.GetValue(qcr)!, pr.GetValue(qq2)!, c)));
-        var qitem = new Argument<string>("item") { Description = "開発アイテムの ID（例 C2611_004-01）" };
+        var qitem = new Argument<string>("item") { Description = "開発アイテムの ID（例 C2611_004-01）か、取り込みの key" };
         var qq3 = new Argument<string>("q") { Description = "止めている協議事項の ID" };
         var qwait = new Command("wait", "開発アイテムを「協議待ち」にして、止めている協議事項を結び付ける");
         qwait.Arguments.Add(qitem); qwait.Arguments.Add(qq3);
@@ -371,17 +373,17 @@ public static class TraceApp
         var iAdd = new Command("add", "開発アイテムを足す（`C2611_004-01` から連番）");
         iAdd.Arguments.Add(iCr); iAdd.Arguments.Add(iSum); iAdd.Options.Add(iKind); iAdd.Options.Add(iFeat); iAdd.Options.Add(iStat);
         iAdd.SetAction((ParseResult pr, CancellationToken _) => Task.FromResult(ItemCommand.Add(pr.GetValue(ledger), pr.GetValue(iCr)!, pr.GetValue(iSum)!, pr.GetValue(iKind), pr.GetValue(iFeat), pr.GetValue(iStat), c)));
-        var iId = new Argument<string>("item") { Description = "開発アイテムの ID（例 C2611_004-01）" };
+        var iId = new Argument<string>("item") { Description = "開発アイテムの ID（例 C2611_004-01）か、取り込みの key" };
         var iTo = new Argument<string>("status") { Description = "未着手 / 実装済み / テスト済み / 対象外" };
         var iWhy = new Option<string?>("--reason") { Description = "理由（対象外では必須。履歴に残る）" };
         var iSt = new Command("status", "開発アイテムの状態を変える（履歴に残る。協議待ちは `trace qa wait`）");
         iSt.Arguments.Add(iId); iSt.Arguments.Add(iTo); iSt.Options.Add(iWhy);
         iSt.SetAction((ParseResult pr, CancellationToken _) => Task.FromResult(ItemCommand.Status(pr.GetValue(ledger), pr.GetValue(iId)!, pr.GetValue(iTo)!, pr.GetValue(iWhy), c)));
         var iRe = new Command("reconfirm", "決定の変更を確かめ直す（決定が変わって decided_by が付け替わったアイテムを、見直した印として記録。状態は変えない。コード・見失いの確かめ直しは未実装）");
-        var iReId = new Argument<string>("item") { Description = "開発アイテムの ID（例 C2611_004-01）" };
+        var iReId = new Argument<string>("item") { Description = "開発アイテムの ID（例 C2611_004-01）か、取り込みの key" };
         iRe.Arguments.Add(iReId);
         iRe.SetAction((ParseResult pr, CancellationToken _) => Task.FromResult(ItemCommand.Reconfirm(pr.GetValue(ledger), pr.GetValue(iReId)!, c)));
-        var vId = new Argument<string>("item") { Description = "開発アイテムの ID（例 C2611_004-01）" };
+        var vId = new Argument<string>("item") { Description = "開発アイテムの ID（例 C2611_004-01）か、取り込みの key" };
         var vMethod = new Option<string>("--method") { Description = "確認の方法: 実機 / レビュー / その他 / 整理（動作は確認していない。未着手も可）（必須）" };
         var vNote = new Option<string?>("--note") { Description = "確認の記録（任意）" };
         var iVer = new Command("verify", "開発アイテムを確認済みにする（実装済み・テスト済みのものを、確認者・日時・方法つきで）");

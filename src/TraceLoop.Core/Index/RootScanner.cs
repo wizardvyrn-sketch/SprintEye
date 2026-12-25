@@ -33,7 +33,9 @@ public sealed class GlobSet
     public bool IsMatch(string relPath) => _rx.Any(r => r.IsMatch(relPath));
 }
 
-public sealed record RootScanResult(string Name, string? Path, bool Reachable, long Files, long Bytes, IReadOnlyDictionary<string, long> ByLanguage, long Ms);
+/// <param name="Others">0.90A: root の言語の設定に入っていないプログラムのファイル（拡張子 → 件数）。解析の対象外だと分かるように出す。</param>
+public sealed record RootScanResult(string Name, string? Path, bool Reachable, long Files, long Bytes, IReadOnlyDictionary<string, long> ByLanguage, long Ms,
+    IReadOnlyDictionary<string, long>? Others = null);
 
 /// <summary>
 /// root（ソースの置き場所）の走査: 到達できるか、言語ごとのソースのファイル数・大きさ。内容は読まない（大きさだけ。読み取り専用）。
@@ -51,6 +53,12 @@ public static class RootScanner
     /// <summary>版の管理用のフォルダは、除外の指定がなくても入らない。</summary>
     static readonly HashSet<string> AlwaysSkipped = new(StringComparer.OrdinalIgnoreCase) { ".git", ".svn", ".hg" };
 
+    /// <summary>設定に無い言語でも件数を出す拡張子（プログラムのファイル）。</summary>
+    static readonly HashSet<string> ProgramExtensions = new(Extensions.Values.SelectMany(x => x).Concat([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".kt", ".go", ".vb", ".fs", ".rb", ".php", ".swift", ".dart"]), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>0.90A: 取り込んだ部品のフォルダ（Python の仮想環境・npm）。自分のソースではないので、C# のほかは数えない・読まない（C# は解析部品の範囲と揃えるため、今までどおり root の除外だけで決める）。</summary>
+    public static bool IsVendorDir(string name) => name is ".venv" or "venv" or "site-packages" or "__pycache__" or "node_modules";
+
     public static RootScanResult Scan(RootConfig root, string? path)
     {
         var sw = Stopwatch.StartNew();
@@ -59,10 +67,10 @@ public static class RootScanner
         var exclude = new GlobSet(root.Exclude);
         var byExt = new Dictionary<string, Lang>(StringComparer.OrdinalIgnoreCase);
         foreach (var lang in root.Lang) foreach (var ext in Extensions[lang]) byExt.TryAdd(ext, lang);
-        var byLang = new Dictionary<string, long>();
+        var byLang = new Dictionary<string, long>(); var others = new SortedDictionary<string, long>(StringComparer.Ordinal);
         long files = 0, bytes = 0;
 
-        void Walk(string dir, string rel)
+        void Walk(string dir, string rel, bool vendor)
         {
             IEnumerable<FileSystemInfo> entries;
             try { entries = new DirectoryInfo(dir).EnumerateFileSystemInfos(); }
@@ -74,17 +82,20 @@ public static class RootScanner
                 if (e is DirectoryInfo d)
                 {
                     if (AlwaysSkipped.Contains(d.Name) || exclude.IsMatch(r + "/_")) continue;   // 「**/bin/**」が bin フォルダそのものに当たるよう、中の仮のファイルで調べる
-                    Walk(d.FullName, r);
+                    Walk(d.FullName, r, vendor || IsVendorDir(d.Name));
                 }
                 else if (e is FileInfo f && byExt.TryGetValue(f.Extension, out var lang) && !exclude.IsMatch(r))
                 {
+                    if (vendor && lang != Lang.CSharp) continue;
                     files++; bytes += f.Length;
                     var key = Jp.Name(lang);
                     byLang[key] = byLang.GetValueOrDefault(key) + 1;
                 }
+                else if (!vendor && e is FileInfo o && ProgramExtensions.Contains(o.Extension) && !byExt.ContainsKey(o.Extension) && !exclude.IsMatch(r))
+                    others[o.Extension.ToLowerInvariant()] = others.GetValueOrDefault(o.Extension.ToLowerInvariant()) + 1;
             }
         }
-        Walk(path, "");
-        return new RootScanResult(root.Name, path, true, files, bytes, byLang, sw.ElapsedMilliseconds);
+        Walk(path, "", false);
+        return new RootScanResult(root.Name, path, true, files, bytes, byLang, sw.ElapsedMilliseconds, others);
     }
 }

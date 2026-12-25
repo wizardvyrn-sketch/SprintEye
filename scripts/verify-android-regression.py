@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -137,14 +138,21 @@ def main():
         led = ensure_ledger(a, tmp)
         idx = ensure_index(a, tmp)
         ok = 0
-        for key, title, subject, how, exp in CASES:
+
+        def measure(case):
+            _, _, subject, how, exp = case
             if how == "sibling":
-                got, why = check_sibling(a, led, exp)
-            else:
-                rev = rev_of(a.statescope, subject)
-                if rev is None:
-                    print(f"{key:3} 版が見つからない（題 '{subject}'）"); continue
-                got, why = check_diff(a, led, idx, rev, exp)
+                return check_sibling(a, led, exp)
+            rev = rev_of(a.statescope, subject)
+            return None if rev is None else check_diff(a, led, idx, rev, exp)
+
+        # 件ごとに版を解析し直すので並行に（台帳は読むだけ）。dotnet run はビルドが取り合うので 1 つずつ
+        with ThreadPoolExecutor(3 if a.trace else 1) as pool:
+            results = list(pool.map(measure, CASES))
+        for (key, title, subject, _, _), res in zip(CASES, results):
+            if res is None:
+                print(f"{key:3} 版が見つからない（題 '{subject}'）"); continue
+            got, why = res
             ok += got
             print(f"{key:3} {'指せた' if got else '指せない':5} {title}" + ("" if got else f"  — {why}"))
         for key, title in NOT_POINTABLE:

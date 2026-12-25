@@ -16,6 +16,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+# 作ってある trace の実行ファイル（環境変数 TRACELOOP_TRACE）。無ければ dotnet run（毎回ビルドを確かめるので遅い）
+TRACE = [os.environ["TRACELOOP_TRACE"]] if os.environ.get("TRACELOOP_TRACE") else ["dotnet", "run", "--project", os.path.join(REPO, "src", "TraceLoop.Cli"), "--"]
 
 # 変更（部品）→ 流すべき自己試験のシナリオ（StateScope の CLAUDE.md の Self-test の表と、各シナリオの中身から）
 ORACLE = [
@@ -68,7 +70,7 @@ def change(ss, key, spec):
 def run(ss, ledger, index, oracle, harness, tmp, name):
     changes = os.path.join(tmp, name + ".json")
     json.dump([change(ss, k, spec) for k, spec, _ in oracle], open(changes, "w", encoding="utf-8"))
-    args = ["dotnet", "run", "--project", os.path.join(REPO, "src", "TraceLoop.Cli"), "--", "verify", "check", "--ledger", ledger, "--index", index,
+    args = TRACE + ["verify", "check", "--ledger", ledger, "--index", index,
             "--source", ss, "--changes", changes, "--json"] + (["--harness", ",".join(harness)] if harness else [])
     r = subprocess.run(args, capture_output=True, text=True, env={**os.environ, "TRACELOOP_LOG": "off"})
     if r.returncode:
@@ -98,7 +100,7 @@ def run_diff(ss, ledger, indexes, tmp):
         if text.count(find) != 1:
             sys.exit(f"{name}: the text to replace is not found exactly once in {f}")
         open(p, "w", encoding="utf-8", newline="").write(text.replace(find, repl))
-        args = ["dotnet", "run", "--project", os.path.join(REPO, "src", "TraceLoop.Cli"), "--", "verify", "check", "--ledger", ledger, "--index", indexes[kind],
+        args = TRACE + ["verify", "check", "--ledger", ledger, "--index", indexes[kind],
                 "--source", wt, "--diff", "--json"] + (["--harness", ",".join(HARNESS)] if kind == "sample" else [])
         r = subprocess.run(args, capture_output=True, text=True, env={**os.environ, "TRACELOOP_LOG": "off"})
         subprocess.run(["git", "-C", wt, "checkout", "-q", "--", f], check=True)
@@ -129,7 +131,7 @@ def main():
                             "--index", "--out", index], check=True, capture_output=True)
         changes = os.path.join(tmp, "changes.json")
         json.dump([{"key": k, "units": [u]} for k, u, _ in ORACLE], open(changes, "w", encoding="utf-8"))
-        r = subprocess.run(["dotnet", "run", "--project", os.path.join(REPO, "src", "TraceLoop.Cli"), "--", "verify", "check", "--ledger", a.ledger, "--index", index,
+        r = subprocess.run(TRACE + ["verify", "check", "--ledger", a.ledger, "--index", index,
                             "--source", ss, "--changes", changes, "--json"], capture_output=True, text=True, env={**os.environ, "TRACELOOP_LOG": "off"})
         if r.returncode:
             sys.exit(f"trace verify check failed ({r.returncode}):\n{r.stderr}")

@@ -437,6 +437,7 @@ export const EN: Record<string, string> = {
   'この起点で洗い出す': 'Find impact from these points',
   '合う関数が無い語: {w}': 'Words with no matching function: {w}',
   '広すぎる語（{n} 件超）: {w}': 'Too broad (over {n}): {w}',
+  '「{w}」の代わりに（押すと入れ替え）:': 'Instead of "{w}" (click to replace):',
   '範囲に解析の関数が無い機能: {w}': 'Features with no analysed function in scope: {w}',
   '起点が {n} 件あります（目安は 3〜{m} 件）': '{n} starting points (3 to {m} is a good range)',
   '起点': 'Starting points',
@@ -538,6 +539,7 @@ export const EN: Record<string, string> = {
   '手で流す候補（定義で skip）': 'Manual-run candidates (skip in the definitions)',
   '実行はするが影響を見ない': 'Run the change but do not observe its effects',
   '流さなくてよい: {n} 本': 'Not needed: {n} scenarios',
+  '判断できない変更があります（理由は下の指摘）。全シナリオ（{n} 本）を流してください。下のコマンドは全シナリオです。': 'Some changes cannot be judged (see the findings below). Run all {n} scenarios; the command below runs them all.',
   '指摘': 'Findings',
   '足りない確認を、この変更要求の開発アイテムにできます（同じ要約のアイテムは足しません）。': 'Missing checks can become development items of this change request (items with the same summary are not added again).',
   '開発アイテムにする（{n} 件）': 'Add as development items ({n})',
@@ -560,7 +562,7 @@ export const EN_VOCAB: Record<string, string> = {
   // 変更要求の状態
   '起票': 'Filed', '洗い出し中': 'Screening', '対応中': 'In progress', '完了': 'Done', '中止': 'Cancelled',
   // 健全度・入力の品質
-  '良好': 'Good', '要確認': 'Needs check', '要対応': 'Action needed', '低下': 'Degraded', '不良': 'Poor',
+  '良好': 'Good', '対象なし': 'Nothing to analyse', '要確認': 'Needs check', '要対応': 'Action needed', '低下': 'Degraded', '不良': 'Poor',
   // 入口・確実さ・案の採否・データの種類
   'XAMLイベント': 'XAML event', 'イベント購読': 'Event subscription', 'コマンド': 'Command', 'API': 'API', '周期処理': 'Periodic task', '通信受信': 'Network receive', 'main': 'main', 'その他': 'Other',
   '確実': 'Certain', '推定': 'Inferred', '採用': 'Adopted', '不採用': 'Rejected', '未決': 'Open', '共有変数': 'Shared variable',
@@ -573,6 +575,6 @@ export const EN_VOCAB: Record<string, string> = {
   // 協議の関連の種類
   '関連': 'Related', '付随解決': 'Resolved as consequence', '重複': 'Duplicate', '関係なし': 'Not related',
   // 動作確認の照合の指摘の種類（本体の語）
-  '確認点なし': 'No check point', '確認点なし（直接）': 'No direct check point', 'シナリオなし': 'No scenario', '実行するシナリオなし': 'No scenario runs the change',
+  '判断できない': 'Cannot judge', '確認点なし': 'No check point', '確認点なし（直接）': 'No direct check point', 'シナリオなし': 'No scenario', '実行するシナリオなし': 'No scenario runs the change',
   '機能を使うシナリオなし': 'No scenario uses the feature', '実行の記録なし': 'No run record', '古い': 'Stale', '通っていない': 'Not passing', '通っていない（確認点）': 'Check point not reached', '単体テストが届かない': 'No unit test reaches the change', '言語の境目の見直し': 'Review the other side of a language boundary', '揺れている': 'Flaky', '時間に依る変更': 'Timing-dependent change', '環境に依る変更': 'Environment-dependent change',
 };

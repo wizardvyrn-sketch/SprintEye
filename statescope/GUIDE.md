@@ -176,7 +176,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\statescope-check.ps1
 powershell -NoProfile -File scripts\ci-local.ps1 -Python <python.exe> -Only statescope
 ```
 
-動かしている間は PC を触らないでください（UIA で窓を操作します）。手で 1 本ずつ流すときは [README.md](README.md) の「動かし方」。
+Windows が手元に無いときは、同じシナリオをブラウザーで流せる（Linux・クラウド、約 1 分。窓・WebView2・UI Automation は確かめられない。[tools/TraceLoop.WebHost](../tools/TraceLoop.WebHost/README.md)）:
+
+```bash
+python3 scripts/statescope-web.py --statescope <StateScope のソース> --scenario cr-undo   # StateScope 1.69A 以上
+```
+
+Windows の窓で動かしている間は PC を触らないでください（UIA で窓を操作します）。手で 1 本ずつ流すときは [README.md](README.md) の「動かし方」。
 
 ### 4.7 結果を読む
 

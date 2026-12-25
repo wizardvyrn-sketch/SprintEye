@@ -94,6 +94,8 @@ public sealed record AnalysisResult(
     [JsonPropertyName("schema")] public string Schema => "analysis/1";
 
     public const string Good = "良好", Degraded = "低下", Poor = "不良";
+    /// <summary>0.90A: 解析した記号が 1 つも無いときの表示（<see cref="AnalysisInput.Level"/> には入れない）。</summary>
+    public const string NoTarget = "対象なし";
 
     /// <summary>入力の品質。未解決の呼び出しの割合で決める [仮案-26]: 1% 未満＝良好、5% 未満＝低下、それ以上＝不良。</summary>
     public static string LevelOf(int calls, int unresolved)

@@ -108,6 +108,87 @@ public class VerifyTsTests
         }
         """)!;
 
+    // 0.91A [仮案-82]: フックの中のコールバック（保存のときだけ動く）
+    static readonly string[] Hooks =
+    [
+        "export function useSave() {",                                                              // 1
+        "  const { client } = useApp();",                                                          // 2
+        "  const run = useCallback(async (type, payload) => {",                                    // 3
+        "    changed();",                                                                           // 4
+        "  }, [client]);",                                                                          // 5
+        "  const tick = useCallback(() => {",                                                       // 6
+        "    beat();",                                                                              // 7
+        "  }, []);",                                                                                // 8
+        "  useEffect(tick, []);",                                                                   // 9  フックの中で渡す: 使えば動く
+        "  return { run, tick };",                                                                  // 10
+        "}",                                                                                        // 11
+    ];
+
+    static VerifyModel HookModel(string receive, string call)
+    {
+        var s = Source();
+        var files = new Dictionary<string, string[]>(s.Files) { ["App/ui/src/hooks.tsx"] = Hooks };
+        var notes = files["App/ui/src/notes.tsx"].ToArray();
+        notes[2] = "  " + receive; notes[4] = "    " + call;
+        notes[6] = "  return <ul id=\"notes\" title={t('実行 {run}', { run: 1 })}>";                 // 文字列と、同じ名前の鍵は「使う」ではない
+        files["App/ui/src/notes.tsx"] = ["import { useSave } from './hooks.tsx';", .. notes];
+        return VerifyEngine.Build(Index(), Graph(), s with { Files = files });
+    }
+
+    [Theory]
+    [InlineData("const { run } = useSave();", "await run('note.add');", false)]
+    [InlineData("const { run: exec, busy } = useSave();", "await exec('note.add');", false)]
+    [InlineData("const s = useSave();", "await s.run('note.add');", true)]                         // 名前で受けていない: 多めに
+    [InlineData("const { tick, ...rest } = useSave();", "await rest.run('note.add');", true)]
+    public void A_callback_inside_a_hook_is_reached_only_where_its_name_is_used(string receive, string call, bool wide)
+    {
+        var m = HookModel(receive, call);
+        Assert.Contains(m.Units, u => u.Id == "App/ui/src/hooks.tsx|run" && u.Kind == "ts-in" && (u.Start, u.End) == (3, 5));
+        Assert.Equal(wide ? ["s-nav", "s-save"] : ["s-save"], Plan(m, "App/ui/src/hooks.tsx|run"));
+        Assert.Equal(["s-nav", "s-save"], Plan(m, "App/ui/src/hooks.tsx|useSave"));                 // フックそのものの変更は、使う画面すべて
+        Assert.Equal(["s-nav", "s-save"], Plan(m, "App/ui/src/hooks.tsx|tick"));                    // useEffect に渡したものは、画面を出せば動く
+    }
+
+    static VerifyModel Edited(string[]? root = null, Func<string[], string[]>? notes = null)
+    {
+        var s = Source();
+        var files = new Dictionary<string, string[]>(s.Files);
+        if (root is not null) files["App/ui/src/root.tsx"] = root;
+        if (notes is not null) files["App/ui/src/notes.tsx"] = notes(files["App/ui/src/notes.tsx"]);
+        return VerifyEngine.Build(Index(), Graph(), s with { Files = files });
+    }
+
+    /// <summary>0.91A [仮案-82]: その場に書いた処理は操作で動く。id が同じ行に無ければ結べないので、多めに数える。</summary>
+    [Theory]
+    [InlineData("    <button id=\"act-save\" onClick={() => save()}>s</button>", false)]
+    [InlineData("    <button id=\"act-save\" onClick={async (e) => { await save(); }}>s</button>", false)]
+    [InlineData("    <button onClick={() => save()}>s</button>", true)]
+    [InlineData("    <button id=\"act-save\" onClick={() => {", true)]                                 // この行で閉じない
+    [InlineData("    <i id=\"act-save\">{save()}</i>", true)]                                        // 描くときに呼ぶ
+    public void An_inline_handler_runs_with_the_operation(string line, bool wide)
+    {
+        var m = Edited(notes: n => { var x = n.ToArray(); x[8] = line.EndsWith("=> {") ? line + " save(); " : line; return x; });
+        Assert.Equal(wide ? ["s-nav", "s-save"] : ["s-save"], Plan(m, "App/ui/src/notes.tsx|save"));
+    }
+
+    [Fact]
+    public void A_nested_handler_of_another_component_with_the_same_name_is_not_the_one_called()
+    {
+        // Notes が受け取った go を呼ぶ。同じファイルの Other の中にも go がある
+        var m = Edited(notes: n => [.. n[..2], "  go('x');", .. n[2..], "export function Other() {", "  const go = async () => {", "    x();", "  };", "  return go();", "}"]);
+        Assert.Contains(m.Units, u => u.Id == "App/ui/src/notes.tsx|go");
+        Assert.Empty(Plan(m, "App/ui/src/notes.tsx|go"));
+    }
+
+    [Theory]
+    [InlineData("&& (")]
+    [InlineData("? (")]
+    public void A_part_shown_after_a_line_that_ends_with_a_condition_is_conditional(string open)
+    {
+        var m = Edited(root: [.. Root[..5], "    {screen === 'notes' " + open, "      <Notes />", open == "? (" ? "    ) : null}" : "    )}", .. Root[6..]]);
+        Assert.Equal(["s-nav", "s-save"], Plan(m, "App/ui/src/notes.tsx|Notes"));                   // s-home はメモの画面を出さない
+    }
+
     static VerifyModel Model() => VerifyEngine.Build(Index(), Graph(), Source());
     static IReadOnlyList<string> Plan(VerifyModel m, params string[] units) => VerifyEngine.Assess(m, new VerifyChange("c", "", units), new Dictionary<string, RunSummary>()).Plan;
 

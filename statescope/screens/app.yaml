@@ -3,15 +3,16 @@ terminal: app
 # TraceLoop 0.66A gives the elements an outside check needs an HTML id, which Chromium
 # exposes to UI Automation as the AutomationId (spec 05 §5.10). Keys below without
 # `id:` / `name:` are used as the AutomationId as they are. data-testid is NOT visible to UIA.
-# The WPF window title is always "TraceLoop": screens are told apart by the id of the
+# The WPF window title is always "TraceLoop"; in a browser (system.web.yaml) the page title is
+# "<system> — TraceLoop", so the pattern only fixes the end. Screens are told apart by the id of the
 # screen's own section. Ids do not change with the language.
 screens:
-  - { id: Overview,    title: "^TraceLoop$", exists: [overview] }
-  - { id: Features,    title: "^TraceLoop$", exists: [features] }
-  - { id: Discussions, title: "^TraceLoop$", exists: [discussions] }
-  - { id: Workflow,    title: "^TraceLoop$", exists: [workflow] }
-  - { id: Map,         title: "^TraceLoop$", exists: [map] }
-  - { id: Changes,     title: "^TraceLoop$", exists: [changes] }
+  - { id: Overview,    title: "TraceLoop$", exists: [overview] }
+  - { id: Features,    title: "TraceLoop$", exists: [features] }
+  - { id: Discussions, title: "TraceLoop$", exists: [discussions] }
+  - { id: Workflow,    title: "TraceLoop$", exists: [workflow] }
+  - { id: Map,         title: "TraceLoop$", exists: [map] }
+  - { id: Changes,     title: "TraceLoop$", exists: [changes] }
 elements:
   # shell
   navStart:       { id: nav-workflow }

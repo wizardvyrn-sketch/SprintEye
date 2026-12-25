@@ -22,7 +22,7 @@ public static class MapBuilder
         var index = new LedgerIndex(ledgerDir);
         var root = rootOpt is not null ? cfg.Roots.FirstOrDefault(r => r.Name == rootOpt) : cfg.Roots.FirstOrDefault(r => index.GetAnalysisState(r.Name) is not null) ?? cfg.Roots.FirstOrDefault();
         var graph = root is not null && index.GetAnalysisState(root.Name) is not null ? index.LoadGraph(root.Name) : null;
-        var level = root is null ? null : index.GetAnalysisState(root.Name)?.Level;
+        var level = root is null ? null : index.GetAnalysisState(root.Name)?.LevelLabel;
         var today = DateOnly.FromDateTime((clock ?? AmbientClock.Default).GetLocalNow().DateTime);
         var rootPath = root is null ? null : snap.Local is { } l && l.Roots.TryGetValue(root.Name, out var lp) ? lp : root.Path;
         return Build(snap, cfg.System, graph, root?.Name, level, today, RootDisk.Probe(rootPath));

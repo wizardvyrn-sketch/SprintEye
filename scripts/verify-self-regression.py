@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -47,17 +48,23 @@ def main():
     work = tempfile.mkdtemp(prefix="traceloop-selfreg-")
     misses = 0
     picked_sum = 0
+
+    def measure(rev):
+        src = os.path.join(work, "src-" + rev)
+        ledger = os.path.join(work, "ledger-" + rev)
+        run(trace + ["init", "--system", "self", "--root", f"app={src}", "--user", "t", "--ledger", ledger])
+        run(trace + ["scan", "--reverse", "--ledger", ledger])
+        return run(trace + ["verify", "plan", "--ledger", ledger, "--index", defs, "--diff", rev + "^!"], cwd=src)
+
+    added = []
     try:
-        for rev, title, expect in ORACLE:
+        for rev, _, _ in ORACLE:   # 作業ツリーの出し入れは git の管理情報を書くので 1 つずつ、解析は並行（4 つまで）
             src = os.path.join(work, "src-" + rev)
-            ledger = os.path.join(work, "ledger-" + rev)
             run(["git", "worktree", "add", "--detach", src, rev], cwd=REPO)
-            try:
-                run(trace + ["init", "--system", "self", "--root", f"app={src}", "--user", "t", "--ledger", ledger])
-                run(trace + ["scan", "--reverse", "--ledger", ledger])
-                out = run(trace + ["verify", "plan", "--ledger", ledger, "--index", defs, "--diff", rev + "^!"], cwd=src)
-            finally:
-                run(["git", "worktree", "remove", "--force", src], cwd=REPO)
+            added.append(src)
+        with ThreadPoolExecutor(4) as pool:
+            outs = list(pool.map(measure, [rev for rev, _, _ in ORACLE]))
+        for (rev, title, expect), out in zip(ORACLE, outs):
             line = next((l for l in out.splitlines() if l.startswith("statescope run")), "")
             picked = set(line.split("--scenario", 1)[1].strip().split(",")) if "--scenario" in line else set()
             missed = sorted(expect - picked)
@@ -65,6 +72,8 @@ def main():
             picked_sum += len(picked)
             print(f"{rev} {title}: 流す {len(picked)}/{total}  {'取りこぼし ' + ','.join(missed) if missed else '取りこぼし 0'}  ({','.join(sorted(picked))})")
     finally:
+        for src in added:
+            run(["git", "worktree", "remove", "--force", src], cwd=REPO)
         if not keep:
             shutil.rmtree(work, ignore_errors=True)
     print(f"合計: 取りこぼし {misses}・流す本数の平均 {picked_sum / len(ORACLE):.1f}/{total}")

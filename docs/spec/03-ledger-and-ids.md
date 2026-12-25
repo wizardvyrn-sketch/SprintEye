@@ -336,7 +336,7 @@ root は §3.3。anchor は次の項目（`anchor` として各所に埋め込�
 | `starts` | | その実行の起点の写し（C の `starts` は後から変えられるため） |
 | `source` | ◎ | 解析したソースの版: `root`・`vcs`・`rev`・`dirty`・`tree`（02 章 §2.5） |
 | `analyzer` | ◎ | `id`・`version`・`engine`（02 章 §2.5） |
-| `rules` | ◎ | 順位づけの規則: `profile`（名前と版。例 `default/1`）と `params`（実効の重み・予算・距離のハッシュ。`trace config` で変えたら変わる）。値そのものは SQLite に持つ |
+| `rules` | ◎ | 順位づけの規則: `profile`（名前と版。例 `default/2`。0.89A で、テストの関数を予算の外に分けて `default/1` から上げた）と `params`（実効の重み・予算・距離のハッシュ。`trace config` で変えたら変わる）。値そのものは SQLite に持つ |
 | `input` | ◎ | 解析の入力の診断の要約: `level`（良好／低下／不良）・`calls`・`unresolved_calls`・`missing`（再現できなかった入力。名前のみ） |
 | `result` | ◎ | `candidates`（予算で切る前）・`shown`（切った後）・`digest`（出した候補の並びのハッシュ） |
 

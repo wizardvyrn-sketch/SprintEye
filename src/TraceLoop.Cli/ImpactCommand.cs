@@ -15,7 +15,7 @@ namespace TraceLoop.Cli;
 static class ImpactCommand
 {
     public sealed record Options(string? Root, IReadOnlyList<string> Keywords, IReadOnlyList<string> Functions, IReadOnlyList<string> Files,
-        int Top, bool Explain, bool Comments, bool NoCochange, string? At, bool Json, string? AnalysisFile, string? Repo, string? Cr = null, string? Suggest = null, IReadOnlyList<string>? Features = null, IReadOnlyList<string>? Siblings = null);
+        int Top, bool Explain, bool Comments, bool NoCochange, string? At, bool Json, string? AnalysisFile, string? Repo, string? Cr = null, string? Suggest = null, IReadOnlyList<string>? Features = null, IReadOnlyList<string>? Siblings = null, bool WithTests = false);
 
     static readonly Dictionary<string, string> Label = new()
     {
@@ -92,7 +92,7 @@ static class ImpactCommand
 
         // ---- 順位づけ ----
         var cochange = ImpactRunner.Cochange(graph, rootDir, new ImpactRunOptions(o.Comments, o.NoCochange, o.At), out var ccNoteOf);
-        var res = ImpactEngine.Rank(graph, start, null, cochange, o.Comments);
+        var res = ImpactEngine.Rank(graph, start, null, cochange, o.Comments, o.WithTests);
         c.Log.Write(new ImpactDoneEvent(LogRootName.From(rootName), res.Total, res.AllStarts, res.Budget, 0, sw.ElapsedMilliseconds, res.AllStarts == 0 ? LogOutcome.Error : LogOutcome.Ok));
 
         if (res.AllStarts == 0)
@@ -113,20 +113,23 @@ static class ImpactCommand
 
         if (o.Json)
         {
-            var arr = shown.Select(x => new { rank = x.Rank, score = Math.Round(x.Score, 3), symbol = x.Symbol.Symbol, file = x.Symbol.File, in_budget = x.InBudget,
+            var arr = shown.Select(x => new { rank = x.Rank, score = Math.Round(x.Score, 3), symbol = x.Symbol.Symbol, file = x.Symbol.File, in_budget = x.InBudget, is_test = x.IsTest,
                 contributions = x.Contributions.ToDictionary(kv => kv.Key, kv => Math.Round(kv.Value, 3)) });
             c.Out.WriteLine(JsonSerializer.Serialize(new { root = rootName, total = res.Total, budget = res.Budget, starts = res.AllStarts, candidates = arr },
                 new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
             return TraceApp.Ok;
         }
 
-        c.Out.WriteLine($"洗い出し root {rootName}: 関数 {res.Total} 件 / 起点 {res.AllStarts} 件（名前に合う {res.NameStarts}・本文まで広げて {res.AllStarts}）/ 予算 {res.Budget} 件（全体の 20% かつ 60 件以下）");
+        c.Out.WriteLine($"洗い出し root {rootName}: 関数 {res.Total} 件 / 起点 {res.AllStarts} 件（名前に合う {res.NameStarts}・本文まで広げて {res.AllStarts}）/ 予算 {res.Budget} 件（全体の 20% かつ 60 件以下{(res.Ranked.Any(x => x.IsTest) && !o.WithTests ? "。テストの関数は別の欄" : "")}）");
         foreach (var h in sibHits)
             c.Out.WriteLine(h.Symbols.Count == 0 ? $"  種類の起点「{h.Word}」: 値として扱う関数が見つからない（文字列の定数 \"{h.Word}\" も、呼び出しでない名前 {h.Word} も無い）"
                 : $"  種類の起点「{h.Word}」: 値として扱う関数 {h.Symbols.Count} 件（文字列の定数 {h.ByLiteral}・欄や値の名前 {h.ByMember}）。新しい種類を足すなら、これらに足し忘れが無いか見る");
         var wordHits = start.Keywords.Select(k => StartAdvisor.Hits(graph, k)).ToList();
         if (wordHits.Count > 0) c.Out.WriteLine("  語ごとの合う関数: " + string.Join(" / ", wordHits.Select(h => $"{h.Word} {h.Total}")));
-        foreach (var h in wordHits.Where(h => h.Total > StartAdvisor.TooBroad)) c.Out.WriteLine($"  警告: 「{h.Word}」は {h.Total} 件の関数に合い、広すぎて絞れません（{StartAdvisor.TooBroad} 件以下の語がよい）");
+        foreach (var h in wordHits.Where(h => h.Total > StartAdvisor.TooBroad)) c.Out.WriteLine($"  警告: 「{h.Word}」は {h.Total} 件の関数に合い、広すぎて絞れません（{StartAdvisor.TooBroad} 件以下の語がよい）"
+            + (StartAdvisor.Narrower(graph, h) is { Count: > 0 } nw ? $"。この語に合う型の名前なら: {string.Join(" / ", nw.Select(x => $"{x.Word} {x.Total}"))}" : ""));
+        if (wordHits.Any(h => h.Total > StartAdvisor.TooBroad))
+            c.Out.WriteLine("  絞り方: 上の型の名前に替える・依頼文から語を選ぶ（`--suggest \"依頼文\"`）・関数を直接指定する（`--fn 型.関数`）・既存の種類と同じ所を変えるなら `--sibling 種類の名前`");
         var nStarts = start.Keywords.Count + start.Functions.Count + start.Files.Count;
         if (nStarts >= StartAdvisor.WarnAt) c.Out.WriteLine($"  警告: 起点が {nStarts} 件あります。3〜{StartAdvisor.RecommendedMax} 件が目安で、{StartAdvisor.WarnAt} 件以上は網羅が下がります");
         c.Out.WriteLine($"  {ccNoteOf()}。起点のファイル {res.StartFiles.Count} 件。境界（{res.Budget} 位）のスコア {res.CutScore:0.0}");
@@ -135,7 +138,7 @@ static class ImpactCommand
         if (recorded is not null) c.Out.WriteLine(recorded);
         foreach (var x in shown)
         {
-            var mark = x.InBudget ? "候補" : "圏外";
+            var mark = x.InBudget ? "候補" : x.IsTest ? "テスト" : "圏外";
             c.Out.WriteLine($"{x.Rank,4} 位 {x.Score,6:0.0} {mark} {ImpactEngine.ShortName(x.Symbol.Symbol)}  ({x.Symbol.File})");
             if (o.Explain)
             {
@@ -144,6 +147,18 @@ static class ImpactCommand
                 c.Out.WriteLine("        " + (parts.Any() ? string.Join(" / ", parts) : "（寄与する信号なし）"));
                 if (!x.InBudget) c.Out.WriteLine($"        入るには境界まで あと {res.CutScore - x.Score:0.0}（同点なら固定のハッシュ順）");
             }
+        }
+        if (o.Top == 0)
+        {
+            // 0.89A [仮案-78]: 予算の外だが、見落とさないように別に出すもの
+            void Section(string title, List<ImpactCandidate> xs)
+            {
+                if (xs.Count == 0) return;
+                c.Out.WriteLine($"{title}: {xs.Count} 件{(xs.Count > 10 ? "（上位 10）" : "")}");
+                foreach (var x in xs.Take(10)) c.Out.WriteLine($"{x.Rank,4} 位 {x.Score,6:0.0}      {ImpactEngine.ShortName(x.Symbol.Symbol)}  ({x.Symbol.File})");
+            }
+            Section("起点に直接当たるのに予算に入らなかった関数（語を扱っている所。足し忘れを見る）", [.. res.StartsOutside]);
+            Section("確かめる場所（境界より上のテストの関数。予算の外）", [.. res.Tests]);
         }
         c.Out.WriteLine($"表示 {shown.Count} 件" + (o.Explain ? "" : "（内訳は --explain、件数は --top N）"));
         return TraceApp.Ok;
@@ -156,7 +171,7 @@ static class ImpactCommand
         try
         {
             var before = LedgerStore.Load(ledgerDir).ChangeRequests.TryGetValue(o.Cr!, out var crBefore) ? ImpactOps.DescribeStarts(crBefore.Starts) : "";
-            var run = ImpactRunner.Record(c.Session(ledgerDir), index, o.Cr!, st, graph, start, res, rootName, featureIds, fixedStarts, new ImpactRunOptions(o.Comments, o.NoCochange, o.At), c.Clock.GetLocalNow());
+            var run = ImpactRunner.Record(c.Session(ledgerDir), index, o.Cr!, st, graph, start, res, rootName, featureIds, fixedStarts, new ImpactRunOptions(o.Comments, o.NoCochange, o.At, o.WithTests), c.Clock.GetLocalNow());
             message = $"  記録: {o.Cr} の洗い出し（実行 {run}、候補 {res.Budget} 件）。振り分けは `trace screen {o.Cr} --run {run}`";
             // 0.81A [仮案-67]: 起点を指定した実行は変更要求の起点も置き換える。置き換えたら黙らずに示す
             var after = LedgerStore.Load(ledgerDir).ChangeRequests.TryGetValue(o.Cr!, out var crAfter) ? ImpactOps.DescribeStarts(crAfter.Starts) : "";

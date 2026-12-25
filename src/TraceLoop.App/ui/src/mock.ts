@@ -40,7 +40,7 @@ export function mockState() {
       cr: 'C2611_001', root: 'app', runsConfigured: true, at: '2026-11-07',
       stats: { units: 412, elements: 18, elementsLinked: 17, points: 40, pointsLinked: 38, scenarios: 9, runs: 8 },
       units: ['ReturnPanel.Show', 'ReturnPanel.Reason'], affectedUnits: 23, affectedPoints: 6, directPoints: 2,
-      plan: ['resume-after-pause', 'resume-reason'], manualOnly: ['explore'], runsButNotObserve: ['startup'], excess: 6,
+      plan: ['resume-after-pause', 'resume-reason'], manualOnly: ['explore'], runsButNotObserve: ['startup'], excess: 6, fallback: [],
       findings: [
         { kind: 'シナリオなし', point: 'state:card.ReasonShown', detail: '影響する確認点を、変更を実行するどのシナリオも見ない' },
         { kind: '古い', scenario: 'resume-after-pause', detail: '最後の実行 run-20261101（2026-11-01）が変更（2026-11-07）より前' },
@@ -282,7 +282,7 @@ export function mockHandlers(state = mockState()): Record<string, MockHandler> {
       const cr = state.crs.items.find((c) => c.id === p.cr);
       if (!cr) throw new MockError('E_NOT_FOUND', `変更要求が台帳にありません: ${p.cr}`);
       const r = state.verify[p.cr];
-      if (!r) return { cr: p.cr, problem: 'no_targets', runsConfigured: true, units: [], affectedUnits: 0, affectedPoints: 0, directPoints: 0, plan: [], manualOnly: [], runsButNotObserve: [], excess: 0, findings: [], proposals: [] };
+      if (!r) return { cr: p.cr, problem: 'no_targets', runsConfigured: true, units: [], affectedUnits: 0, affectedPoints: 0, directPoints: 0, plan: [], manualOnly: [], runsButNotObserve: [], excess: 0, fallback: [], findings: [], proposals: [] };
       const have = new Set(cr.items.map((i) => i.summary));
       return { ...r, proposals: r.proposals.filter((x) => !have.has(x.summary)) };
     },
@@ -380,13 +380,13 @@ export function mockHandlers(state = mockState()): Record<string, MockHandler> {
       return { count: sel.length };
     },
     'impact.hits': (p: { words: string[]; features: string[] }) => ({
-      words: p.words.map((w) => { const total = w.startsWith('zzz') ? 0 : w.toLowerCase() === 'get' ? 31 : w.length; return { word: w, total, name: total, body: 0, samples: [], tooBroad: total > 25 }; }),
+      words: p.words.map((w) => { const total = w.startsWith('zzz') ? 0 : w.toLowerCase() === 'get' ? 31 : w.length; return { word: w, total, name: total, body: 0, samples: [], tooBroad: total > 25, narrower: total > 25 ? [{ word: 'CardStore', total: 7 }, { word: 'CardView', total: 4 }] : [] }; }),
       features: p.features.map((id) => ({ id, name: state.features.find((f) => f.id === id)?.name ?? id, functions: 6 })),
       tooBroadAt: 25, warnAt: 13, recommendedMax: 8,
     }),
     'impact.suggest': (p: { text: string }) => {
       const words = [...new Set(p.text.match(/[A-Za-z][A-Za-z0-9]{2,}/g) ?? [])];
-      return { words: words.map((w) => ({ word: w, total: w.length, name: w.length, body: 0, samples: [], tooBroad: false })), candidates: words.length, noMatch: 0, tooBroad: 0 };
+      return { words: words.map((w) => ({ word: w, total: w.length, name: w.length, body: 0, samples: [], tooBroad: false, narrower: [] })), candidates: words.length, noMatch: 0, tooBroad: 0 };
     },
     'map.model': (): MapResult => mockMap(),
   };

@@ -222,7 +222,7 @@ static class QaCommand
         if (dir is null) return rc;
         return Guard(c, () =>
         {
-            var ids = QaOps.Release(c.Session(dir), item, q);
+            var ids = QaOps.Release(c.Session(dir), item is null ? null : ItemCommand.Id(dir, item), q);
             c.Out.WriteLine($"待ちを解除しました: {ids.Count} 件（採用した案を decided_by に反映）");
             foreach (var id in ids) c.Out.WriteLine($"  {id}");
         });
@@ -239,6 +239,6 @@ static class QaCommand
     {
         var (dir, rc) = Commands.Open(ledgerFlag, c);
         if (dir is null) return rc;
-        return Guard(c, () => { var r = QaOps.Wait(c.Session(dir), item, q); c.Out.WriteLine($"協議待ちにしました: {item}（止めている協議: {q}）"); });
+        return Guard(c, () => { var id = ItemCommand.Id(dir, item); QaOps.Wait(c.Session(dir), id, q); c.Out.WriteLine($"協議待ちにしました: {id}（止めている協議: {q}）"); });
     }
 }

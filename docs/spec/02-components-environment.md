@@ -116,6 +116,14 @@ SprintEye/
 
 **製品の解析部品（0.45A、MVP 順 2a・2b）**: `src/TraceLoop.Analyzer.CSharp`（`CSharpAnalyzer.Analyze` / `SourceTree`。`Id=csharp-roslyn`・`Version=1.0.0`・指紋 `tokenbag/1`）。試作 `prototype/input-spike` と同じ入力の再現（csproj からの TFM・暗黙の using・参照パック・assets.json・推移的な ProjectReference・XAML の合成・ソース生成）を製品に移した。FocusCoach のクリーンな取り出しで、記号・入口・呼び出し・データ・入力・ソースの版が試作と**差 0**。分岐（`branches`）も出す（種類と条件の 1 行。行番号は持たない）。`trace scan --reverse` が結果を索引に保存する（§3.6.15）。隠しコマンド `trace analyze <フォルダ> [--root-name <名>] [--out <ファイル>]` は analysis/1 の JSON を出す（golden 検査・デバッグ用。出力には関数名が入る）。golden は `samples/csharp-mini/check.py`（製品の CLI を呼ぶ）。
 
+**csproj の読み方（0.88A、解析部品の版 1.2.0）[仮案-77]**:
+- TFM: `TargetFramework` があればそれ（MSBuild と同じ優先）。`TargetFrameworks` だけなら**先頭を主**にする（PC にある参照で選ばない。どの PC でも同じ結果にするため）。残りの TFM は、主に入らないファイルだけを別のコンパイルで足す（共有のファイルは主だけで数える。`#if` の別の側は次の項）。`input.projects` には TFM ごとに 1 行出る。
+- `#if` の別の側（0.91A、解析部品の版 1.3.0）[仮案-83]: `#if` のあるファイルは、残りの TFM のうち有効になるコードが違うものだけ、もう一度読む。足すのは**無い関数・1 つに解決できた呼び出し・読み書き・語**だけ。件数・未解決の数・入力の品質・同じ関数の指紋（hash）・行・呼び出しの回数は、主の TFM のまま変えない（台帳の関数のつながりを動かさないため）。読んだファイル数を `input.projects` の注記に出す。どの TFM でも無効な側（`#if DEBUG` の逆など）は今も読まない。
+- 条件（`Condition`）: `'…' == '…'`・`!=` と And / Or を、選んだ TFM・Debug・AnyCPU とそれまでに読んだ設定で評価する。括弧・関数・知らない変数は評価できないとし、設定は読まず・項目は読んで、どちらも入力の注記に出す。
+- ファイル: 既定の `**/*.cs` に `Compile` の Include / Remove を書いた順に当てる。フォルダの外のリンクは持ち主 1 つだけで数える（そのファイルをフォルダに持つプロジェクト、無ければ最初にリンクしたもの）。
+- 参照: `FrameworkReference`（ProjectReference の先からも流れる）・Web SDK の ASP.NET Core。参照パックは SDK → NuGet のキャッシュ → 共有ランタイムの順に探す。netstandard は参照パックか `NETStandard.Library`、無ければ .NET の参照パックで代用（注記）。
+- 読まないもの: `.targets`・`Import`・`Choose`・`Directory.Packages.props`（版が無ければキャッシュの最新）・.NET Framework（`net48` など）。
+
 **洗い出しの素材（0.46A、解析部品の版 1.1.0）**: `symbols[]` に任意の項目 `terms`（本体の語。小文字・重複なし・空白区切り。文字列リテラルを含む）・`comment`（コメント。小文字）・`types`（本体が参照するユーザー定義の型）・`wire`（配線の規則: フレームワークの基底の上書き `On*`・`ExecuteAsync`、`Main`、イベント購読が 3 つ以上）を足した（スキーマ `analysis.schema.json` も更新）。洗い出し（spec 04 §4.3）は analysis/1 のこれらの項目だけに依存し、言語ごとの解析部品が同じ意味で埋めれば、言語を足しても洗い出しは変えない。
 
 ## 未決事項

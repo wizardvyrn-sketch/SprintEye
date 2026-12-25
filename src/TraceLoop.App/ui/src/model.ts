@@ -173,7 +173,7 @@ export function itemProgress(items: CrItemInfo[]): { done: number; total: number
 
 /** 照合の指摘の種類（本体の語）。並べる順と色。シナリオが無い・通っていないものは警告、記録が無い・古いは要確認 */
 export const VERIFY_KINDS: { kind: string; tone: 'warn' | 'info' }[] = [
-  { kind: '確認点なし', tone: 'warn' }, { kind: '実行するシナリオなし', tone: 'warn' }, { kind: '機能を使うシナリオなし', tone: 'warn' },
+  { kind: '判断できない', tone: 'warn' }, { kind: '確認点なし', tone: 'warn' }, { kind: '実行するシナリオなし', tone: 'warn' }, { kind: '機能を使うシナリオなし', tone: 'warn' },
   { kind: 'シナリオなし', tone: 'warn' }, { kind: '通っていない', tone: 'warn' }, { kind: '通っていない（確認点）', tone: 'warn' },
   { kind: '単体テストが届かない', tone: 'warn' },   // 0.84A
   { kind: '言語の境目の見直し', tone: 'info' },   // 0.85A（推定）
@@ -228,6 +228,13 @@ export function addStart(draft: StartInfo[], s: StartInfo): StartInfo[] | null {
   if (!value) return null;
   const next = { ...s, value, label: s.label.trim() || value };
   return draft.some((d) => sameStarts([d], [next])) ? null : [...draft, next];
+}
+
+/** 広すぎる語を、代わりの語に入れ替える（場所はそのまま）。代わりの語がもうあれば、広い語を外すだけ（0.91A） */
+export function swapStart(draft: StartInfo[], from: string, to: string): StartInfo[] {
+  const next: StartInfo = { kind: 'キーワード', value: to, label: to };
+  const has = draft.some((d) => sameStarts([d], [next]));
+  return draft.flatMap((d) => d.kind !== 'キーワード' || d.value.toLowerCase() !== from.toLowerCase() ? [d] : has ? [] : [next]);
 }
 
 /** 起点の注意（本体の StartAdvisor と同じ目安）: 合わない語・広すぎる語・範囲に関数の無い機能・起点が多すぎる */

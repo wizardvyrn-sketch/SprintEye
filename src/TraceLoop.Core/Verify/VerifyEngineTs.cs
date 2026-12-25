@@ -18,6 +18,12 @@ public static partial class VerifyEngine
     [GeneratedRegex(@"\bon[A-Z]\w*=\{(\w+)\}")] private static partial Regex TsHandlerAttr();
     [GeneratedRegex(@"['`]([\w-]+-)['`]\s*\+|`([\w-]+-)\$\{")] private static partial Regex TsIdPrefix();
     [GeneratedRegex(@"import\s+(?:type\s+)?(?:(\w+)\s*,?\s*)?(?:\{([^}]*)\})?\s*from\s*['""](\.[^'""]+)['""]")] private static partial Regex TsImport();
+    [GeneratedRegex(@"'(?:[^'\\]|\\.)*'|""(?:[^""\\]|\\.)*""")] private static partial Regex TsQuoted();
+    [GeneratedRegex(@"\bon[A-Z]\w*=\{(?=\s*(?:async\s*)?\([^()]*\)\s*=>|\s*(?:async\s+)?\w+\s*=>)")] private static partial Regex TsInlineHandler();
+    [GeneratedRegex(@"(?<![\w-])id=[""{']")] private static partial Regex TsHasId();
+    // 0.91A: フック（use で始まる関数）の中の const x = useCallback(… と、フックの戻り値を名前で受ける所 const { a, b: c } = useX(
+    [GeneratedRegex(@"^\s*const\s+(\w+)\s*=\s*useCallback\(")] private static partial Regex TsCallback();
+    [GeneratedRegex(@"^\s*const\s*\{([^{}]*)\}\s*=\s*(use[A-Z]\w*)\s*\(")] private static partial Regex TsHookNames();
     // 0.82A: 要素の id を属性として書いた所（id="x"・id={'x'}・id: 'x'・testid・data-testid・id={c ? 'x' : 'y'} の両方）
     [GeneratedRegex(@"(?:\bid|testid)\s*=\s*\{?\s*$|\bid\s*:\s*$|\bid\s*=\s*\{[^}]*[?:]\s*$")] private static partial Regex TsIdAttrHead();
 
@@ -89,6 +95,18 @@ public static partial class VerifyEngine
                 }
                 units.Add(new VUnit(rel, m.Groups[1].Value, i, Math.Min(j, text.Length), l.Length - l.TrimStart().Length == 0 ? "ts" : "ts-in", ProjectDirOf(rel, projects)));
             }
+            // 0.91A [仮案-82]: フックの中のコールバックは別の部品（呼ばれたときだけ動く。フックを使う画面を出しただけでは動かない）
+            foreach (var hook in units.Where(u => u.File == rel && IsHook(u)).ToList())
+                for (int i = hook.Start + 1; i <= hook.End && i <= text.Length; i++)
+                {
+                    if (TsCallback().Match(text[i - 1]) is not { Success: true } m) continue;
+                    int depth = 0, j;
+                    for (j = i; j <= hook.End; j++) { depth += BracketDelta(text[j - 1]); if (depth <= 0) break; }
+                    var end = Math.Min(j, hook.End - 1);
+                    if (end < i || units.Any(v => v.File == rel && v.Kind == "ts-in" && v.Start == i)) continue;
+                    units.Add(new VUnit(rel, m.Groups[1].Value, i, end, "ts-in", hook.Dir));
+                    i = end;
+                }
             units.Add(new VUnit(rel, "module", 1, text.Length, "ts-top", ProjectDirOf(rel, projects)));
         }
     }
@@ -129,6 +147,59 @@ public static partial class VerifyEngine
         _ => null,
     };
 
+    /// <summary>行の中の、その場に書いたイベントの処理（<c>onClick={() => save()}</c>）の範囲。この行で閉じないものは返さない（多めに数える側）。</summary>
+    static List<(int Start, int End)> InlineHandlers(string line)
+    {
+        var spans = new List<(int, int)>();
+        foreach (Match m in TsInlineHandler().Matches(line))
+        {
+            int open = line.IndexOf('{', m.Index);
+            for (int i = open + 1; i < line.Length; i++)
+                if (line[i] == '}' && BracketDelta(line[open..(i + 1)]) == 0) { spans.Add((open, i)); break; }
+        }
+        return spans;
+    }
+
+    /// <summary>同じファイルの部品 v の名前が u から見えるか: 最上位の部品はどこからでも、入れ子の処理は同じ最上位の部品の中からだけ（別の部品の同名の処理と取り違えない）。</summary>
+    static bool InScope(VUnit u, VUnit v, IReadOnlyList<VUnit> ts) =>
+        v.Kind == "ts" || ts.Any(o => o.Kind == "ts" && o.File == v.File && o.Start <= v.Start && v.End <= o.End && o.Start <= u.Start && u.End <= o.End);
+
+    static bool IsHook(VUnit u) => u.Kind == "ts" && u.Name.Length > 3 && u.Name.StartsWith("use", StringComparison.Ordinal) && char.IsUpper(u.Name[3]);
+
+    /// <summary>
+    /// 0.91A [仮案-82]: フックの中のコールバックへの辺。コールバックは呼ばれたときだけ動くので、フックを使う部品ではなく、受け取った名前を使う部品（保存の処理など）から引く。
+    /// 名前で受け取っていない使い方（<c>const q = useQuery()</c>・<c>...rest</c>・複数行）では、いつ呼ぶか分からないので、フックを使う部品から引く（多めに数える側に倒す）。
+    /// フックの中で呼ぶ・渡す（<c>useEffect(run)</c>）なら、フックを使えば動くので、フックから引く。
+    /// </summary>
+    static void AddHookEdges(IReadOnlyList<VUnit> units, List<VUnit> ts, IReadOnlyDictionary<string, string[]> lines, Dictionary<string, Dictionary<string, string>> imports, Dictionary<VUnit, HashSet<VUnit>> edges)
+    {
+        static bool Mentions(string line, string name) => Regex.IsMatch(TsQuoted().Replace(line, "''"), $@"(?<![\w.'""`]){Regex.Escape(name)}(?![\w'""`:])");
+        foreach (var hook in ts.Where(IsHook))
+        {
+            var inner = ts.Where(v => v.Kind == "ts-in" && v.File == hook.File && v != hook && hook.Start < v.Start && v.End <= hook.End && TsCallback().IsMatch(lines[v.File][v.Start - 1])).ToList();
+            if (inner.Count == 0) continue;
+            foreach (var cb in inner)
+                if (Body(hook, lines, units).Any(b => !b.Text.TrimStart().StartsWith("return ", StringComparison.Ordinal) && Mentions(b.Text, cb.Name))) Add(edges, hook, cb);
+            var use = new Regex($@"\b{Regex.Escape(hook.Name)}\s*[<(]");
+            foreach (var user in ts.Where(v => v != hook && (v.File == hook.File || imports.GetValueOrDefault(v.File)?.GetValueOrDefault(hook.Name) == hook.File)))
+                foreach (var (no, l) in Body(user, lines, units).ToList())
+                {
+                    if (!use.IsMatch(l) || TsFunction().Match(l) is { Success: true } f && f.Groups[1].Value == hook.Name) continue;
+                    var named = TsHookNames().Match(l);
+                    var known = named.Success && named.Groups[2].Value == hook.Name && !named.Groups[1].Value.Contains("...", StringComparison.Ordinal) && use.Matches(l).Count == 1;
+                    var names = known ? named.Groups[1].Value.Split(',').Select(x => x.Split('=')[0].Split(':')).Where(p => p[0].Trim().Length > 0).ToDictionary(p => p[0].Trim(), p => p[^1].Trim(), StringComparer.Ordinal) : [];
+                    foreach (var cb in inner)
+                    {
+                        if (!known) { Add(edges, user, cb); continue; }
+                        if (!names.TryGetValue(cb.Name, out var local)) continue;
+                        // 受け取った部品と、その中の入れ子の部品のうち、名前を使うもの
+                        foreach (var v in ts.Where(v => v == user || (v.File == user.File && user.Start <= v.Start && v.End <= user.End)))
+                            if (Body(v, lines, units).Any(b => b.Line != no && Mentions(b.Text, local))) Add(edges, v, cb);
+                    }
+                }
+        }
+    }
+
     /// <summary>ts の辺（呼び出し・JSX・要求）と、Bridge の受け口から C# の Type.Method への辺。</summary>
     static void AddTsEdges(IReadOnlyList<VUnit> units, IReadOnlyDictionary<string, string[]> lines, Dictionary<VUnit, HashSet<VUnit>> edges, Dictionary<(VUnit, VUnit), string> why)
     {
@@ -141,15 +212,21 @@ public static partial class VerifyEngine
         {
             // 関数はファイルの最上位の定数（選択肢の一覧など）を使う → そのファイルの module
             if (u.Kind != "ts-top" && modules.TryGetValue(u.File, out var mod)) Add(edges, u, mod);
+            var prev = "";
             foreach (var (_, l) in Body(u, lines, units))
             {
+                // 前の行が「… && (」「… ? (」で終わるときも条件つき（0.91A）
+                var opened = prev.TrimEnd().EndsWith("&& (", StringComparison.Ordinal) || prev.TrimEnd().EndsWith("? (", StringComparison.Ordinal);
+                prev = l;
+                // その場に書いた処理（onClick={() => save()}）は操作で動く。要素の id が同じ行にあれば要素の結び付きで入るので、辺にしない（0.91A。id が無い行は、多めに数えて残す）
+                var inline = TsHasId().IsMatch(l) ? InlineHandlers(l) : [];
                 // 条件つきで出す部品（{screen === 'x' && <X/>}・a ? <X/> : <Y/>）は辺にしない: 出したかどうかはシナリオの到達した状態の要素で入る（ScenarioViews）
-                var conditional = JsxTag().Matches(l).Where(m => l[..m.Index].Contains("&&", StringComparison.Ordinal) || l[..m.Index].Contains(" ? ", StringComparison.Ordinal)).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+                var conditional = JsxTag().Matches(l).Where(m => opened || l[..m.Index].Contains("&&", StringComparison.Ordinal) || l[..m.Index].Contains(" ? ", StringComparison.Ordinal)).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
                 // 同じファイルの部品を先に（入れ子の処理・ファイルの中の関数）、無ければ import した名前のファイルの最上位の部品
-                foreach (var n in Call().Matches(l).Select(m => m.Groups[1].Value).Concat(JsxTag().Matches(l).Select(m => m.Groups[1].Value)).Distinct(StringComparer.Ordinal))
+                foreach (var n in Call().Matches(l).Where(m => !inline.Any(s => s.Start < m.Index && m.Index < s.End)).Select(m => m.Groups[1].Value).Concat(JsxTag().Matches(l).Select(m => m.Groups[1].Value)).Distinct(StringComparer.Ordinal))
                 {
                     if (TsHandlerAttr().Matches(l).Any(h => h.Groups[1].Value == n)) continue;   // onClick={apply} は操作で動く（要素の結び付きで入る）
-                    var same = ts.Where(v => v.File == u.File && v.Name == n && v != u).ToList();
+                    var same = ts.Where(v => v.File == u.File && v.Name == n && v != u && InScope(u, v, ts)).ToList();
                     var from = imports.GetValueOrDefault(u.File)?.GetValueOrDefault(n);
                     var targets = same.Count > 0 ? same : from is null ? [] : ts.Where(v => v.File == from && v.Kind == "ts" && v.Name == n).ToList();
                     if (conditional.Contains(n) && !Call().Matches(l).Any(c => c.Groups[1].Value == n)) continue;
@@ -160,6 +237,7 @@ public static partial class VerifyEngine
                     { Add(edges, u, v); why[(u, v)] = $"画面の要求 {m.Groups[1].Value}"; }
             }
         }
+        AddHookEdges(units, ts, lines, imports, edges);
         foreach (var u in units.Where(u => u.Kind == "cs-reg"))
             foreach (var (_, l) in Body(u, lines, units))
                 foreach (Match m in QualifiedCall().Matches(l))
@@ -201,6 +279,14 @@ public static partial class VerifyEngine
                 if (prefix.Length >= 2 && elementId.StartsWith(prefix, StringComparison.Ordinal) && UnitAt(units, lines, file, lineNo) is { } u) { SetLink(links, key, u, $"動的な id {prefix}…（推定）", overwrite: false); hit = true; }
             }
             if (!hit) return;
+        }
+        // その場に書いた処理（onClick={() => save()}）が呼ぶ、この部品から見える処理（0.91A）
+        if (InlineHandlers(line) is { Count: > 0 } spans && UnitAt(units, lines, file, lineNo) is { } owner)
+        {
+            var local = units.Where(v => v.File == file && v.Kind is "ts" or "ts-in").ToList();
+            foreach (var n in Call().Matches(line).Where(m => spans.Any(s => s.Start < m.Index && m.Index < s.End)).Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal))
+                foreach (var v in local.Where(v => v.File == file && v.Name == n && InScope(owner, v, local)))
+                    SetLink(links, key, v, "イベントの処理（確実）", overwrite: false);
         }
         foreach (Match h in TsHandlerAttr().Matches(line))
             foreach (var v in units.Where(v => v.File == file && v.Name == h.Groups[1].Value && v.Kind is "ts" or "ts-in"))

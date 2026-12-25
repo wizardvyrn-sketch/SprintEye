@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addStart, canDecide, canTriage, canUndo, sameStarts, startWarnings, triageCounts, triagePickable, triageShown, elapsedLabel, errorLine, filterCandidates, filterQa, groupFindings, inTab, itemProgress, latestToast, selectionSummary, sortQa, suggestName, tabCounts } from '../src/model.ts';
+import { addStart, canDecide, canTriage, canUndo, sameStarts, startWarnings, swapStart, triageCounts, triagePickable, triageShown, elapsedLabel, errorLine, filterCandidates, filterQa, groupFindings, inTab, itemProgress, latestToast, selectionSummary, sortQa, suggestName, tabCounts } from '../src/model.ts';
 import { mockState } from '../src/mock.ts';
 import { makeT } from '../src/i18n.ts';
 const t = makeT('ja');
@@ -114,10 +114,13 @@ test('起点の比較・足し方・注意・未決に戻せるか（0.81A）', 
   assert.equal(addStart([kw('memo')], kw(' m ')), null);                      // 2 文字未満
   assert.equal(addStart([kw('memo')], kw('MEMO')), null);                     // 重なり
   assert.deepEqual(addStart([kw('memo')], kw(' search '))?.map((s) => s.value), ['memo', 'search']);
-  const hits = { words: [{ word: 'memo', total: 3, name: 3, body: 0, samples: [], tooBroad: false }, { word: 'get', total: 31, name: 31, body: 0, samples: [], tooBroad: true }, { word: 'zzz', total: 0, name: 0, body: 0, samples: [], tooBroad: false }],
+  const hits = { words: [{ word: 'memo', total: 3, name: 3, body: 0, samples: [], tooBroad: false, narrower: [] }, { word: 'get', total: 31, name: 31, body: 0, samples: [], tooBroad: true, narrower: [] }, { word: 'zzz', total: 0, name: 0, body: 0, samples: [], tooBroad: false, narrower: [] }],
     features: [{ id: 'F2611_001', name: 'x', functions: 0 }], tooBroadAt: 25, warnAt: 13, recommendedMax: 8 };
   assert.deepEqual(startWarnings([kw('memo')], hits), { noMatch: ['zzz'], tooBroad: ['get'], emptyFeatures: ['F2611_001'], tooMany: false });
   assert.equal(startWarnings(Array.from({ length: 13 }, (_, i) => kw('w' + i)), undefined).tooMany, true);
+  // 0.91A: 広すぎる語の入れ替え（場所はそのまま・機能は触らない・もうある語は増やさない）
+  assert.deepEqual(swapStart([kw('Get'), fe, kw('memo')], 'get', 'CardStore').map((s) => s.value), ['CardStore', 'F2611_001', 'memo']);
+  assert.deepEqual(swapStart([kw('get'), kw('cardstore')], 'get', 'CardStore').map((s) => s.value), ['cardstore']);
   const cands = s.screen.C2611_001.candidates.map((x) => ({ ...x }));
   cands[0].decision = '対象'; cands[0].item = 'C2611_001-04'; cands[1].decision = '要調査'; cands[2].decision = '対象外';
   assert.equal(canUndo(cands, [2, 3]), true);

@@ -59,7 +59,8 @@ export function mockTransport(handlers: Record<string, MockHandler>, opts: MockO
         try {
           const result = await h(m.payload, { id: m.id, progress: (p) => emit({ type: 'progress', id: m.id, payload: p }), cancelled: () => cancelled.has(m.id) });
           if (cancelled.has(m.id)) return fail(m.id, 'E_CANCELLED', 'cancelled');
-          emit({ id: m.id, ok: true, result });
+          // 本物は JSON で渡るので、模擬も写しを渡す（実体を渡すと、画面が読み直さなくても表示が変わり、読み直し忘れを見逃す。0.91A）
+          emit({ id: m.id, ok: true, result: result === undefined ? result : JSON.parse(JSON.stringify(result)) });
         } catch (e) {
           if (e instanceof MockError) fail(m.id, e.code, e.message, e.details);
           else fail(m.id, 'E_INTERNAL', 'internal error', { ref: 'mock' });

@@ -5,6 +5,22 @@ namespace TraceLoop.Core.Ledger;
 /// <summary>開発アイテムの追加・状態の変更と、変更要求の状態の変更（spec 03 §3.6.6）。洗い出しの候補を経ない人が足すアイテム（まだコードが無い新しい仕事など）に使う。人の 1 つの決定 = 1 トランザクション。</summary>
 public static class ItemOps
 {
+    /// <summary>
+    /// 0.90A: 人が書いた開発アイテムの指定を ID にする。ID の形ならそのまま（台帳にあるかは操作が見る）、違えば取り込みの key（<c>import_key</c>）から引く。
+    /// key は変更要求の中でだけ一意なので、2 件以上に当たれば候補を出して断る。
+    /// </summary>
+    public static string ResolveId(LedgerSnapshot snap, string text)
+    {
+        if (Ids.Item.IsMatch(text)) return text;
+        var hits = snap.ChangeRequests.Values.SelectMany(c => c.Items).Where(i => i.ImportKey == text).Select(i => i.Id).Order(StringComparer.Ordinal).ToList();
+        return hits.Count switch
+        {
+            1 => hits[0],
+            0 => throw new LedgerRequestException($"開発アイテムが見つかりません（ID は C2611_004-01 の形、または取り込みの key で指定してください）: {text}"),
+            _ => throw new LedgerRequestException($"取り込みの key {text} のアイテムが {hits.Count} 件あります。ID で指定してください: {string.Join("・", hits)}"),
+        };
+    }
+
     static ChangeRequest OpenCr(LedgerSnapshot snap, string crId)
     {
         if (!Ids.C.IsMatch(crId)) throw new LedgerRequestException($"変更要求の ID の形が正しくありません（例 C2611_004）: {crId}");
