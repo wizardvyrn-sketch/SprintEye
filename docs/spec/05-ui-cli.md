@@ -451,7 +451,7 @@ U-05-1 の決定。段階 1 の合格条件（07 章 §7.3: 過去の変更要�
 | 読むための文 | 帯の件数 `project-counts`、候補の件数 `cand-counts`、選択の要約 `cand-selection`、概要のカード `card-features` / `card-tests` / `card-changes` / `card-discussions`、最新の通知 `toast-ok` / `toast-error` |
 | ラベルだけの入力欄・地図の操作 | `fld-cand-search`・`fld-feature-summary`・`fld-talk-search`・`fld-decide-at`・`fld-map-cr`・`act-map-reload` など |
 
-- **id は文書の中で重ねない**: 同じ画面に何度も出るもの（点検の行の「未決一覧で開く」・波及先の行のボタン・台帳一覧の「開く」）には付けない。両方の欄に出うる「待ちも解除する」は置き場所ごと（`fld-release-decide` / `fld-release-handle`）。通知は、種類ごとに**最新の 1 件**だけに付ける（`latestToast`）
+- **id は文書の中で重ねない**: 同じ画面に何度も出るもの（点検の行の「未決一覧で開く」・波及先の行のボタン・台帳一覧の「開く」）には付けない。両方の欄に出うる「待ちも解除する」は置き場所ごと（`fld-release-decide` / `fld-release-handle`）。通知は、種類ごとに**最新の 1 件**だけに付ける（`latestToast`）。最新でなくなった通知からは `role` と `aria-label` も一緒に外す（`toastAttrs`、0.91C）: Edge（WebView2）は `id` だけの変更を UI Automation に伝えず、消えるまで古い通知も同じ id に見えて、新しい通知を外から読めなかった。文は残るので画面の見た目は変わらない
 - **UI Automation に出るのは、操作できる要素と、役割と名前のある要素だけ**: Chromium は役割も名前も無い `section` / `div` / `span` を木から省くので、`id` だけでは見えない（0.66A で確かめた）。画面の領域には `aria-label`（名前付きの領域になる）、読むための文は `Readout`（`role="status"` と、表示と同じ文の `aria-label`）、通知は `role="note"` と `aria-label`、協議の詳細は `role="region"`、地図の右パネルの機能の詳細と範囲の理由は `role="group"` と `aria-label` を付ける（0.79B。帯の「ソース」の札は `Readout` の `source-<root 名>`）
 - **確かめ方**: 窓の自己検査の手順「画面の外から指す id が、どの画面でも重ならず、主なものがある」（6 画面と協議の詳細・変更要求の詳細で、重なりと主な id の有無を見る）。わざと重ねると落ちることを確かめた。StateScope のシナリオは id で書く
 - 地図の泡（SVG の図）は UI Automation では 1 枚の図で、中の泡は指せない（右パネルの一覧から操作する）。読み込みの誤りの帯（`LoadError`）には id が無い（1 画面に 2 つ出うるため）

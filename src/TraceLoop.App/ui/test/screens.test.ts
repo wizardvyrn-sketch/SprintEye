@@ -97,6 +97,22 @@ test('起点: 広すぎる語には代わりの語を出し、押すと入れ替
   await u.close();
 });
 
+test('通知: 続けて 2 つ出ると、id・role・aria-label は新しいほうだけが持つ（古いほうは文だけ残る。0.91C）', async () => {
+  const u = await open('changes');
+  for (const to of ['実装済み', 'テスト済み']) {
+    await u.click('chk-C2611_001-03');
+    await u.set('fld-item-to', to);
+    await u.click('act-item-apply');
+    assert.equal(await u.until(() => u.text('st-C2611_001-03'), (x) => x === to), to);
+  }
+  const all = [...document.querySelectorAll('.toast')];
+  assert.equal(all.length, 2);
+  assert.deepEqual(all.map((x) => [x.id, x.getAttribute('role'), x.getAttribute('aria-label')]),
+    [['', null, null], ['toast-ok', 'note', all[1].textContent]]);
+  assert.notEqual(all[0].textContent, '');
+  await u.close();
+});
+
 test('どの画面も開く（読み込み中のまま・描画のエラーにならない）', async () => {
   for (const s of ['workflow', 'map', 'overview', 'features', 'changes', 'discussions']) {
     const u = await open(s);

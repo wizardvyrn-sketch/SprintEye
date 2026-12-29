@@ -164,6 +164,11 @@ export function latestToast(toasts: readonly { id: number; tone: string }[], ton
   return undefined;
 }
 
+/** 通知 1 件の属性。最新のものだけが id・role・aria-label を持つ（3 つは必ず一緒に付け外しする。spec 05 §5.10 [仮案-56]） */
+export function toastAttrs(toasts: readonly { id: number; tone: string }[], x: { id: number; text: string; tone: string }): { id?: string; role?: 'note'; 'aria-label'?: string } {
+  return x.id === latestToast(toasts, x.tone) ? { id: 'toast-' + x.tone, role: 'note', 'aria-label': x.text } : {};
+}
+
 // ---- 変更要求・動作確認（FN-14 の段 3） ----
 
 /** 開発アイテムの進み具合（確認済み・対象外 = 済み）。完了の判定そのものは本体（trace cr close）が導出する。ここは表示の目安 */

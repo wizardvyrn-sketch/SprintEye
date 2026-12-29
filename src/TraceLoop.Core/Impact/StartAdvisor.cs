@@ -44,19 +44,19 @@ public static partial class StartAdvisor
     /// <summary>
     /// 広すぎる語の代わりに使える語（0.91A [仮案-81]）: その語に合う関数を持つ型の名前のうち、型の名前だけで 1〜25 件に収まるもの。最大 4 つ、
     /// 名前に語を含む型を先に、合う関数の多い順（同数は名前の順）。広すぎない語・合う型が無い語では空。機械の提案で、起点には入れない。
+    /// 0.91B: テストのプロジェクトの型は挙げない（順位付けと同じ判定 [仮案-78]。テストは型も関数も多く、4 つとも埋まっていた）。語がテストの関数にしか合わないときだけ、テストの型を挙げる。
+    /// 件数は、足した後に出る件数と同じ数え方（テストの関数も含む）のまま。
     /// </summary>
     public static IReadOnlyList<WordHit> Narrower(AnalysisGraph g, WordHit broad)
     {
         if (broad.Total <= TooBroad) return [];
         var lw = broad.Word.ToLowerInvariant();
-        var types = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var s in Universe(g))
-        {
-            var sn = ImpactEngine.ShortName(s.Symbol);
-            int dot = sn.IndexOf('.');
-            if (dot <= 0 || !(sn.Contains(broad.Word, StringComparison.OrdinalIgnoreCase) || (s.Terms?.Contains(lw, StringComparison.Ordinal) ?? false))) continue;
-            types[sn[..dot]] = types.GetValueOrDefault(sn[..dot]) + 1;
-        }
+        var all = Universe(g).ToList();
+        var tests = ImpactEngine.TestProjects(all);
+        var hits = all.Select(s => (S: s, Name: ImpactEngine.ShortName(s.Symbol))).Where(x => x.Name.IndexOf('.') > 0
+            && (x.Name.Contains(broad.Word, StringComparison.OrdinalIgnoreCase) || (x.S.Terms?.Contains(lw, StringComparison.Ordinal) ?? false))).ToList();
+        var product = hits.Where(x => !tests.Contains(x.S.Project ?? "")).ToList();
+        var types = (product.Count > 0 ? product : hits).GroupBy(x => x.Name[..x.Name.IndexOf('.')], StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.Count(), StringComparer.Ordinal);
         // 語としても収まるかを数え直す（型の名前が、ほかの型の名前や本文にも出ることがある）。数え直しは多くて 40 型
         return [.. types.Where(p => !p.Key.Equals(broad.Word, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(p => p.Key.Contains(broad.Word, StringComparison.OrdinalIgnoreCase)).ThenByDescending(p => p.Value).ThenBy(p => p.Key, StringComparer.Ordinal)

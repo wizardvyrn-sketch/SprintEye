@@ -3,7 +3,7 @@ import type { BridgeClient } from './client.ts';
 import { Ctx, Readout } from './hooks.tsx';
 import { LangProvider, useLang } from './i18n.tsx';
 import { LANGS } from './i18n.ts';
-import { latestToast } from './model.ts';
+import { toastAttrs } from './model.ts';
 import { Overview } from './screens/Overview.tsx';
 import { Features } from './screens/Features.tsx';
 import { Discussions } from './screens/Discussions.tsx';
@@ -95,8 +95,9 @@ function Shell({ client }: { client: BridgeClient }) {
           {hasLedger && screen === 'discussions' && <Discussions focusId={focusId} {...backProps} />}
         </main>
         <div className="toasts" role="status" aria-live="polite">
-          {/* 最新の成功・失敗の通知にだけ id（画面の外からの確認用。spec 05 §5.10） */}
-          {toasts.map((x) => <div key={x.id} className={'toast ' + x.tone} role="note" aria-label={x.text} id={x.id === latestToast(toasts, x.tone) ? 'toast-' + x.tone : undefined}>{x.text}</div>)}
+          {/* 最新の成功・失敗の通知にだけ id・role・aria-label（画面の外からの確認用。spec 05 §5.10）。
+              WebView2 は id だけを外しても UI Automation に伝えず、古い通知が消えるまで同じ id に見えるので、role と aria-label も一緒に外す */}
+          {toasts.map((x) => <div key={x.id} className={'toast ' + x.tone} {...toastAttrs(toasts, x)}>{x.text}</div>)}
         </div>
       </div>
     </Ctx.Provider>

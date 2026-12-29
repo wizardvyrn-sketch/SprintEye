@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addStart, canDecide, canTriage, canUndo, sameStarts, startWarnings, swapStart, triageCounts, triagePickable, triageShown, elapsedLabel, errorLine, filterCandidates, filterQa, groupFindings, inTab, itemProgress, latestToast, selectionSummary, sortQa, suggestName, tabCounts } from '../src/model.ts';
+import { addStart, canDecide, canTriage, canUndo, sameStarts, startWarnings, swapStart, triageCounts, triagePickable, triageShown, elapsedLabel, errorLine, filterCandidates, filterQa, groupFindings, inTab, itemProgress, latestToast, selectionSummary, sortQa, suggestName, tabCounts, toastAttrs } from '../src/model.ts';
 import { mockState } from '../src/mock.ts';
 import { makeT } from '../src/i18n.ts';
 const t = makeT('ja');
@@ -77,6 +77,12 @@ test('通知の id は種類ごとに最新の 1 件だけ（0 件・1 件・複
   const ts = [{ id: 1, tone: 'ok' }, { id: 2, tone: 'error' }, { id: 3, tone: 'ok' }, { id: 4, tone: 'error' }, { id: 5, tone: 'ok' }];
   assert.equal(latestToast(ts, 'ok'), 5);
   assert.equal(latestToast(ts, 'error'), 4);
+  // 最新でない通知は、id だけでなく role と aria-label も持たない（WebView2 は id だけの変更を外へ伝えない。0.91C）
+  const at = (id: number, tone: string) => toastAttrs(ts, { id, tone, text: '文' });
+  assert.deepEqual([1, 3].map((id) => at(id, 'ok')), [{}, {}]);
+  assert.deepEqual(at(2, 'error'), {});
+  assert.deepEqual(at(5, 'ok'), { id: 'toast-ok', role: 'note', 'aria-label': '文' });
+  assert.deepEqual(at(4, 'error'), { id: 'toast-error', role: 'note', 'aria-label': '文' });
 });
 
 test('変更要求: アイテムの済み（確認済み・対象外）と、照合の指摘の並び', () => {

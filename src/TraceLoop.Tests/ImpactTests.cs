@@ -225,6 +225,21 @@ public class StartAdvisorTests
         Assert.Equal((4, 1, 1), (cands, nomatch, broad));              // the は除く語
     }
 
+    /// <summary>0.91B: 候補はテストのプロジェクトの型で埋めない。テストにしか合わない語では、テストの型を挙げる。</summary>
+    [Fact]
+    public void Type_names_of_test_projects_are_not_proposed_unless_only_tests_match()
+    {
+        static AnalysisSymbol F(string project, string type, string name, string terms) => new($"M:N.{type}.{name}", "関数", project, "a.cs", "T:" + type, "v1:000000000000", null, null, null, Terms: terms);
+        var g = new AnalysisGraph([
+            .. Enumerable.Range(0, 5).SelectMany(t => Enumerable.Range(0, 6 + t).Select(i => F("App.Tests", $"Get{(char)('A' + t)}Tests", "T" + i, "fixture"))),   // 製品より関数の多いテストの型 5 つ
+            .. Enumerable.Range(0, 3).Select(i => F("App", "Store", "Read" + i, "get")),
+            F("App", "GetView", "Show", "x")], [], [], [], []);
+        var get = StartAdvisor.Hits(g, "get");
+        Assert.True(get.Total > StartAdvisor.TooBroad);
+        Assert.Equal([("GetView", 1), ("Store", 3)], StartAdvisor.Narrower(g, get).Select(h => (h.Word, h.Total)));
+        Assert.Equal(["GetETests", "GetDTests", "GetCTests", "GetBTests"], StartAdvisor.Narrower(g, StartAdvisor.Hits(g, "fixture")).Select(h => h.Word));
+    }
+
     /// <summary>0.91A [仮案-81]: 広すぎる語には、その語に合う型の名前で 25 件以下に収まるものを挙げる。</summary>
     [Fact]
     public void A_too_broad_word_gets_type_names_that_are_narrow_enough()
